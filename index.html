@@ -869,10 +869,15 @@ function getUnlockedLevel(progress, userLevel) {
 
 var MFT_VOICES = ["ash", "coral", "sage", "ballad", "verse", "nova", "onyx"];
 var mftAudio = null;
-var mftVoiceCtx = { voice: "coral", style: "" };
+var mftVoiceCtx = { voice: "coral", style: "", slow: false };
+var mftAfterSpeak = null;
+var mftAutoListen = false;
 function mftSetScene(sc) {
   var n = Math.abs(Number(sc && sc.id) || 0);
-  mftVoiceCtx = { voice: MFT_VOICES[n % MFT_VOICES.length], style: sc && sc.place ? ("La scene se passe ici : " + sc.place + ".") : "" };
+  var slow = !!sc && ["0", "A1", "A2"].indexOf(sc.cefrLevel) !== -1;
+  var style = (sc && sc.place ? "La scene se passe ici : " + sc.place + ". " : "")
+    + (slow ? "Parle lentement et clairement, en articulant bien, pour un apprenant debutant." : "");
+  mftVoiceCtx = { voice: MFT_VOICES[n % MFT_VOICES.length], style: style, slow: slow };
 }
 function mftStopVoice() {
   try { if (mftAudio) { mftAudio.pause(); mftAudio = null; } } catch (e) {}
@@ -884,8 +889,10 @@ function mftSpeakable(text) {
     .replace(/[*_#>{}]/g, "")
     .replace(/\s+/g, " ").trim().slice(0, 600);
 }
-function speakText(text, enabled) {
+var mftQuiet = false;
+function speakText(text, enabled, quiet) {
   if (!enabled) return;
+  mftQuiet = !!quiet;
   var line = mftSpeakable(text);
   if (!line) return;
   mftStopVoice();
@@ -899,6 +906,7 @@ function speakText(text, enabled) {
   }).then(function (b) {
     var a = new Audio(URL.createObjectURL(b));
     mftAudio = a;
+    a.onended = function () { if (!mftQuiet && mftAfterSpeak) mftAfterSpeak(); };
     return a.play();
   }).catch(function () { speakPhone(line); });
 }
@@ -907,9 +915,10 @@ function speakPhone(text) {
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "fr-FR";
-  u.rate = 0.88;
+  u.rate = mftVoiceCtx.slow ? 0.78 : 0.95;
   const voice = window.speechSynthesis.getVoices().find(v => v.lang.startsWith("fr"));
   if (voice) u.voice = voice;
+  u.onend = function () { if (!mftQuiet && mftAfterSpeak) mftAfterSpeak(); };
   window.speechSynthesis.speak(u);
 }
 
@@ -2079,6 +2088,21 @@ function ScenarioScreen({ scenario: s, immersion, ttsEnabled, progress, onComple
   const [showStarter, setShowStarter] = useState(false);
   const [micError,    setMicError]    = useState(false);
   const [choices,     setChoices]     = useState(null); // Pre-A1 multiple choice options
+  const [keyWords,    setKeyWords]    = useState(null); // useful phrases shown before a beginner scene
+  useEffect(() => {
+    if (["0", "A1", "A2"].indexOf(s.cefrLevel) === -1) return;
+    callBackend("/diagnostic", {
+      max_tokens: 220,
+      system: 'You prepare a French learner for a role-play. Reply ONLY with a JSON array of 4 objects like {"fr":"...","en":"..."}: short natural phrases (max 6 words) from France that the learner will need in this scene, at CEFR level ' + (s.cefrLevel === "0" ? "A0" : s.cefrLevel) + '. No explanations.',
+      messages: [{ role: "user", content: "Scene: " + s.scene_en + " Goal: " + s.goal_en }],
+    }).then(d => {
+      const txt = (d && d.content && d.content[0] && d.content[0].text) || "";
+      const m = txt.match(/\[[\s\S]*\]/);
+      if (!m) return;
+      const arr = JSON.parse(m[0]);
+      if (Array.isArray(arr)) setKeyWords(arr.filter(x => x && typeof x.fr === "string").slice(0, 5));
+    }).catch(() => {});
+  }, []);
 
   const bottomRef = useRef(null);
 
@@ -2113,12 +2137,19 @@ function ScenarioScreen({ scenario: s, immersion, ttsEnabled, progress, onComple
 
   useEffect(() => {
     mftSetScene(s);
-    return () => mftStopVoice();
+    return () => { mftAfterSpeak = null; mftStopVoice(); };
   }, []);
 
   const { listening, start: startMic, stop: stopMic } = useVoice({
-    onResult: text => { if (ttsEnabled && !loading) { send(text); } else { setInput(p => p ? `${p} ${text}` : text); } },
-    onError:  ()   => { setMicError(true); },
+    onResult: text => { mftAutoListen = false; if (ttsEnabled && !loading) { send(text); } else { setInput(p => p ? `${p} ${text}` : text); } },
+    onError:  ()   => { if (mftAutoListen) { mftAutoListen = false; return; } setMicError(true); },
+  });
+
+  useEffect(() => {
+    const SRok = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    mftAfterSpeak = (ttsEnabled && !done && !micError && SRok)
+      ? () => { mftAutoListen = true; try { startMic(); } catch (e) { mftAutoListen = false; } }
+      : null;
   });
 
   async function send(spoken) {
@@ -2383,6 +2414,20 @@ function ScenarioScreen({ scenario: s, immersion, ttsEnabled, progress, onComple
           React.createElement('div', { style: { fontFamily: "'DM Serif Text',serif", fontStyle: "italic", fontSize: 16, color: C.gray, textAlign: "center", marginTop: 20, lineHeight: 1.75 },}
             , immersion ? "Commencez à parler en français…" : "Start speaking in French…"
           )
+        )
+        , keyWords && keyWords.length > 0 && messages.filter(m => m.role === "user").length === 0 && React.createElement('div', { style: {
+            background: "white", border: "1px solid " + C.rule, borderRadius: 12, padding: "12px 14px", marginBottom: 4,
+          }}
+          , React.createElement('div', { style: { fontFamily: "'DM Sans',sans-serif", fontWeight: 600, fontSize: 13, color: C.ink, marginBottom: 8 }},
+              immersion ? "Mots utiles pour cette scène" : "Useful phrases for this scene")
+          , keyWords.map((k, i) => React.createElement('button', { key: i, onClick: () => speakText(k.fr, true, true), style: {
+              display: "flex", width: "100%", textAlign: "left", gap: 10, alignItems: "baseline", background: "none",
+              border: "none", borderTop: i ? "1px solid " + C.rule : "none", padding: "7px 0", cursor: "pointer",
+            }}
+            , React.createElement('span', { style: { fontSize: 13 }}, "🔊")
+            , React.createElement('span', { style: { fontFamily: "'DM Sans',sans-serif", fontWeight: 500, fontSize: 15, color: C.ink }}, k.fr)
+            , !immersion && k.en ? React.createElement('span', { style: { fontFamily: "'DM Sans',sans-serif", fontWeight: 300, fontSize: 13, color: C.gray, marginLeft: "auto" }}, k.en) : null
+          ))
         )
         , messages.map((m, i) => (
           React.createElement('div', { key: i, style: { display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start" },}
