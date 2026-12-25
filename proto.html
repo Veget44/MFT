@@ -410,7 +410,7 @@ function reviewPrompt(sc){
   return "Tu es un professeur de français natif, chaleureux et précis. Analyse la conversation d'un apprenant (niveau "+sc.level+") dans la scène « "+sc.title+" » (objectif : "+sc.goal_fr+")."
   +" Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, au format :"
   +' {"success":true|false,"stars":1|2|3,"summary":"une phrase en '+lang+' sur le résultat","corrections":[{"wrong":"ce que l\'apprenant a dit","right":"la version naturelle en français de France","why":"explication courte en '+lang+'"}],"keep":{"phrase":"une phrase bien dite par l\'apprenant","why":"pourquoi c\'est bien, en '+lang+'"},"tip":"un conseil court en '+lang+'"}'
-  +" Règles : au maximum 3 corrections, les plus utiles ; ne corrige ni la ponctuation, ni les majuscules, ni l'orthographe ou les accents (la parole est transcrite automatiquement) : corrige seulement la grammaire, le vocabulaire et les tournures peu naturelles ; si une phrase est déjà correcte, ne l'invente pas comme erreur. stars : 3 = objectif atteint avec un français naturel, 2 = objectif atteint avec des erreurs, 1 = objectif non atteint.";
+  +" Règles : au maximum 3 corrections, les plus utiles ; ne corrige ni la ponctuation, ni les majuscules, ni l'orthographe ou les accents (la parole est transcrite automatiquement) : corrige seulement la grammaire, le vocabulaire et les tournures peu naturelles ; si une phrase est déjà correcte, ne l'invente pas comme erreur. « keep » doit être une phrase de l'apprenant qui est déjà correcte et qui n'apparaît pas dans corrections ; s'il n'y en a aucune, mets keep à null. stars : 3 = objectif atteint avec un français naturel, 2 = objectif atteint avec des erreurs, 1 = objectif non atteint.";
 }
 
 // ───────────── Views ─────────────
