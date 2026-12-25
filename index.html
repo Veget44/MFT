@@ -867,8 +867,43 @@ function getUnlockedLevel(progress, userLevel) {
   return current;
 }
 
+var MFT_VOICES = ["ash", "coral", "sage", "ballad", "verse", "nova", "onyx"];
+var mftAudio = null;
+var mftVoiceCtx = { voice: "coral", style: "" };
+function mftSetScene(sc) {
+  var n = Math.abs(Number(sc && sc.id) || 0);
+  mftVoiceCtx = { voice: MFT_VOICES[n % MFT_VOICES.length], style: sc && sc.place ? ("La scene se passe ici : " + sc.place + ".") : "" };
+}
+function mftStopVoice() {
+  try { if (mftAudio) { mftAudio.pause(); mftAudio = null; } } catch (e) {}
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+}
+function mftSpeakable(text) {
+  return String(text || "").split("\n---\n")[0]
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/[*_#>{}]/g, "")
+    .replace(/\s+/g, " ").trim().slice(0, 600);
+}
 function speakText(text, enabled) {
-  if (!enabled || !window.speechSynthesis) return;
+  if (!enabled) return;
+  var line = mftSpeakable(text);
+  if (!line) return;
+  mftStopVoice();
+  fetch(API_BASE + "/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Session-ID": SESSION_ID },
+    body: JSON.stringify({ text: line, voice: mftVoiceCtx.voice, style: mftVoiceCtx.style })
+  }).then(function (r) {
+    if (!r.ok) throw new Error("tts " + r.status);
+    return r.blob();
+  }).then(function (b) {
+    var a = new Audio(URL.createObjectURL(b));
+    mftAudio = a;
+    return a.play();
+  }).catch(function () { speakPhone(line); });
+}
+function speakPhone(text) {
+  if (!window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "fr-FR";
@@ -896,7 +931,29 @@ function useVoice({ onResult, onError }) {
 
   const start = useCallback(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { onError(); return; }
+    if (!SR) {
+      if (!(navigator.mediaDevices && window.MediaRecorder)) { onError(); return; }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        const rec = new MediaRecorder(stream);
+        const chunks = [];
+        rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.onstop = () => {
+          stream.getTracks().forEach(tr => tr.stop());
+          setListening(false);
+          const fd = new FormData();
+          fd.append("audio", new Blob(chunks, { type: rec.mimeType || "audio/webm" }), "audio.webm");
+          fetch(API_BASE + "/transcribe", { method: "POST", headers: { "X-Session-ID": SESSION_ID }, body: fd })
+            .then(r => r.json())
+            .then(d => { if (d && d.text) onResult(d.text); else onError(); })
+            .catch(() => onError());
+        };
+        ref.current = { stop: () => { if (rec.state !== "inactive") rec.stop(); } };
+        rec.start();
+        setListening(true);
+        setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, 12000);
+      }).catch(() => onError());
+      return;
+    }
     const r = new SR();
     r.lang = "fr-FR";
     r.continuous = false;
@@ -2048,22 +2105,24 @@ function ScenarioScreen({ scenario: s, immersion, ttsEnabled, progress, onComple
           reply = reply.replace(/\n?\{"choices":\s*\[[^\]]*\]\}/g, "").trim();
         }
         setMessages([{ role: "assistant", content: reply }]);
+        speakText(reply, ttsEnabled);
         setLoading(false);
       }).catch(() => setLoading(false));
     }
   }, []);
 
   useEffect(() => {
-    return () => _optionalChain([window, 'access', _25 => _25.speechSynthesis, 'optionalAccess', _26 => _26.cancel, 'call', _27 => _27()]);
+    mftSetScene(s);
+    return () => mftStopVoice();
   }, []);
 
   const { listening, start: startMic, stop: stopMic } = useVoice({
-    onResult: text => setInput(p => p ? `${p} ${text}` : text),
+    onResult: text => { if (ttsEnabled && !loading) { send(text); } else { setInput(p => p ? `${p} ${text}` : text); } },
     onError:  ()   => { setMicError(true); },
   });
 
-  async function send() {
-    const msg = input.trim();
+  async function send(spoken) {
+    const msg = (typeof spoken === "string" ? spoken : input).trim();
     if (!msg || loading) return;
     setInput("");
     const nm = [...messages, { role: "user", content: msg }];
@@ -3171,7 +3230,7 @@ function App() {
   const [diag,       setDiag]       = useState(() => ls("mft_diag",      {}));
   const [immersion,  setImmersion]  = useState(() => ls("mft_immersion", false));
   const [userLevel,  setUserLevel]  = useState(() => ls("mft_level",     null));
-  const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [ttsEnabled, setTtsEnabled] = useState(() => ls("mft_tts", true));
   const [user,       setUser]       = useState(null);
   const [username,   setUsername]   = useState(() => ls("mft_username",  null));
   const [userNum,    setUserNum]    = useState(() => ls("mft_usernum",   null));
@@ -3257,7 +3316,7 @@ function App() {
         user, username, userNum, streak,
         onBack:()=>go("home"),
         onReset:()=>{saveProgress({});setDiag({});lsSet("mft_diag",{});go("home");},
-        onToggleMode:toggleImmersion, onToggleTTS:()=>setTtsEnabled(v=>!v),
+        onToggleMode:toggleImmersion, onToggleTTS:()=>setTtsEnabled(v=>{ lsSet("mft_tts", !v); if (v) mftStopVoice(); return !v; }),
         onRetakeTest:()=>go("leveltest"), onDiagnostics:()=>go("diagnostics"),
         onSignOut:async()=>{await sbSignOut();setUser(null);setUsername(null);setUserNum(null);go("auth");},
         onAccount:()=>go("auth")}),
