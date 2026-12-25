@@ -252,7 +252,7 @@ function svgFor(c, k){
 }
 var VIS = {
   rest:{o:0,w:1.03,r:0,t:0,f:0,s:1}, M:{o:0,w:.92,r:0,t:0,f:0,s:.2}, A:{o:.95,w:1.02,r:0,t:.7,f:0}, E:{o:.42,w:1.16,r:0,t:1,f:0},
-  O:{o:.6,w:.66,r:1,t:0,f:0}, U:{o:.28,w:.56,r:1,t:0,f:0}, F:{o:.12,w:1,r:0,t:1,f:1}, L:{o:.34,w:1,r:0,t:.8,f:0}, R:{o:.4,w:.9,r:.3,t:.4,f:0}
+  O:{o:.6,w:.66,r:1,t:0,f:0}, U:{o:.28,w:.56,r:1,t:0,f:0}, F:{o:.12,w:1,r:0,t:1,f:1}, L:{o:.34,w:1,r:0,t:.8,f:0}, R:{o:.4,w:.9,r:.3,t:.4,f:0}, SH:{o:.24,w:.72,r:.7,t:.6,f:0}
 };
 function visFor(ch, next){
   ch=(ch||" ").toLowerCase();
@@ -266,6 +266,43 @@ function visFor(ch, next){
   if(ch==="r") return "R";
   if(/[a-zç]/.test(ch)) return "L";
   return "rest";
+}
+function frVis(word){
+  var w=String(word||"").toLowerCase().replace(/[^a-zàâäçéèêëîïôöùûüÿœæ'-]/g,"").replace(/['-]/g,"");
+  if(!w) return [];
+  if(w.length>4 && /ent$/.test(w)) w=w.slice(0,-3);
+  for(var k=0;k<2;k++){ if(w.length>2 && /[stdxzp]$/.test(w)) w=w.slice(0,-1); }
+  if(w.length>2 && /e$/.test(w)) w=w.slice(0,-1);
+  var tri={eau:["O"],ain:["E"],ein:["E"],ill:["E"]};
+  var di={au:["O"],oi:["U","A"],ou:["U"],ai:["E"],ei:["E"],an:["A"],am:["A"],en:["A"],em:["A"],on:["O"],om:["O"],"in":["E"],un:["E"],ch:["SH"],gn:["L"],qu:["L"],ph:["F"],th:["L"],eu:["E"],oe:["E"]};
+  var out=[], i=0;
+  while(i<w.length){
+    var t3=w.substr(i,3), t2=w.substr(i,2), c=w[i], nx=w[i+1]||"";
+    if(tri[t3]){ out=out.concat(tri[t3]); i+=3; continue; }
+    if(di[t2]){ out=out.concat(di[t2]); i+=2; continue; }
+    var v="L";
+    if("aàâä".indexOf(c)>=0) v="A";
+    else if("eéèêëiîïyœæ".indexOf(c)>=0) v="E";
+    else if("oôö".indexOf(c)>=0) v="O";
+    else if("uùûü".indexOf(c)>=0) v="U";
+    else if("bmp".indexOf(c)>=0) v="M";
+    else if("fv".indexOf(c)>=0) v="F";
+    else if(c==="j" || (c==="g" && "eiy".indexOf(nx)>=0)) v="SH";
+    else if(c==="r") v="R";
+    if(!(out.length && out[out.length-1]===v && v==="L")) out.push(v);
+    i++;
+  }
+  return out;
+}
+function buildTimeline(words){
+  var tl=[];
+  (words||[]).forEach(function(w){
+    var vs=frVis(w.word); if(!vs.length) return;
+    var st=w.start, en=Math.max(w.end, w.start+0.08), wt=vs.map(function(v){ return (v==="A"||v==="E"||v==="O"||v==="U")?2:(v==="M"?1.3:(v==="SH"?1.3:1)); });
+    var tot=wt.reduce(function(a,b){return a+b;},0), t=st;
+    for(var i=0;i<vs.length;i++){ var d=(en-st)*wt[i]/tot; tl.push({t0:t,t1:t+d,v:vs[i]}); t+=d; }
+  });
+  return tl;
 }
 function lerp(a,b,t){ return a+(b-a)*t; }
 function drawMouth(P, s){
@@ -300,7 +337,7 @@ function Character(host, person, key){
   var q=function(p){ return host.querySelector('[data-part="'+p+'"]'); };
   var P={lipU:q("lipU"),lipL:q("lipL"),cavity:q("cavity"),teethU:q("teethU"),teethL:q("teethL"),tongue:q("tongue"),corners:q("corners")};
   var head=q("head"), lids=q("lids"), pupils=q("pupils"), torso=q("torso"), bL=q("browL"), bR=q("browR");
-  var cur={o:0,w:1,r:0,t:0,f:0,s:1}, line="", speaking=false, listening=false, startT=0, rate=13.5, analyser=null, buf=null, level=0, audio=null, alive=true, nodImp=0, lastI=-1, gaze=0, gazeT=0, t0=0, onDone=null;
+  var cur={o:0,w:1,r:0,t:0,f:0,s:1}, line="", speaking=false, listening=false, startT=0, rate=13.5, analyser=null, buf=null, level=0, audio=null, timeline=[], tlIdx=0, alive=true, nodImp=0, lastI=-1, gaze=0, gazeT=0, t0=0, onDone=null;
   function blinkNow(){ lids.setAttribute("opacity",1); setTimeout(function(){ lids.setAttribute("opacity",0); },110); }
   (function blinkLoop(){ if(!alive) return; blinkNow(); setTimeout(blinkLoop, 2300+Math.random()*3000); })();
   function frame(ts){
@@ -308,7 +345,15 @@ function Character(host, person, key){
     if(!t0) t0=ts; var t=(ts-t0)/1000, target=VIS.rest;
     if(analyser&&buf){ analyser.getByteTimeDomainData(buf); var sum=0; for(var j=0;j<buf.length;j++){ var v=(buf[j]-128)/128; sum+=v*v; } level=level*0.5+Math.min(1,Math.sqrt(sum/buf.length)*5.5)*0.5; }
     if(audio&&speaking&&audio.duration&&isFinite(audio.duration)){ startT=ts-audio.currentTime*1000; rate=line.length/audio.duration*0.97; }
-    if(speaking&&line){
+    if(speaking&&audio&&timeline.length){
+      var ta=audio.currentTime+0.045, seg=null;
+      while(tlIdx<timeline.length-1 && timeline[tlIdx].t1<ta) tlIdx++;
+      if(timeline[tlIdx] && timeline[tlIdx].t0<=ta && ta<timeline[tlIdx].t1) seg=timeline[tlIdx];
+      if(seg){ var vv=VIS[seg.v]; var g=analyser?(0.55+0.45*Math.min(1,level*1.6)):1; target={o:vv.o*g,w:vv.w,r:vv.r,t:vv.t,f:vv.f,s:(person.mood==="concerned"?0.1:0.4)};
+        if(seg!==timeline._last){ timeline._last=seg; } }
+      var before=line.slice(0, Math.max(0,Math.floor(line.length*Math.min(1,audio.currentTime/(audio.duration||1)))));
+      if(/[.!?]\s*$/.test(before) && nodImp<0.1 && before.length!==timeline._nodAt){ nodImp=1; timeline._nodAt=before.length; }
+    } else if(speaking&&line){
       var i=Math.floor((ts-startT)/1000*rate + rate*0.07);
       if(i<line.length){
         var v0=VIS[visFor(line[i], line[i+1])];
@@ -340,8 +385,10 @@ function Character(host, person, key){
       line=String(text||""); onDone=done||null; lastI=-1;
       if(audio){ try{ audio.pause(); }catch(e){} audio=null; }
       var style = person.vstyle + (slow ? " Parle lentement et clairement, en articulant bien, pour un apprenant debutant." : "");
-      return api("/tts", { text: line.slice(0,600), voice: person.voice, style: style })
-      .then(function(r){ if(!r.ok) throw new Error("tts"); return r.blob(); })
+      timeline=[]; tlIdx=0;
+      return api("/tts-sync", { text: line.slice(0,600), voice: person.voice, style: style })
+      .then(function(r){ if(!r.ok) throw new Error("tts"); return r.json(); })
+      .then(function(j){ var bin=atob(j.audio||""), arr=new Uint8Array(bin.length); for(var q=0;q<bin.length;q++) arr[q]=bin.charCodeAt(q); timeline=buildTimeline(j.words); return new Blob([arr],{type:"audio/mpeg"}); })
       .then(function(b){
         if(!alive) return;
         audio=new Audio(URL.createObjectURL(b));
