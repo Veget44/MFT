@@ -555,7 +555,7 @@ function renderMe(){
     +'<div class="res"><div class="kicker">Progression</div><div class="h2" style="margin-top:4px">'+done+' scène'+(done>1?'s':'')+' · '+total+' ★ · série de '+streak()+' jour'+(streak()>1?'s':'')+'</div></div>'
     +'<div class="res"><div class="kicker">Ton niveau</div><div class="choice" style="padding:8px 0 0">'
     +["A0","A1","A2","B1","B2","C1","C2"].map(function(l){ return '<button data-level="'+l+'" style="'+(l===S.level?'background:var(--ochre)':'')+'"><b>'+l+'</b><span>'+LEVELS[RANK[l]].name+'</span></button>'; }).join("")+'</div></div>'
-    +accountBlock()+(DEV?'':'<!--')+'<div class="res"><div class="kicker">Abonnement</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px"><div class="h2">'+(isPremium()?'Premium (test) ✓':'Gratuit, avec pub')+'</div><button class="btn ghost" data-act="toggle-premium" style="width:auto;padding:8px 12px">'+(isPremium()?'Repasser en gratuit':'Mode Premium (test)')+'</button></div><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Gratuit : une pub avant chaque scène. Premium : aucune pub.</p></div>'+(DEV?'':'-->')
+    +accountBlock()+'<div class="res"><div class="kicker">Abonnement</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px"><div class="h2">'+(isPremium()?'Premium (test) ✓':'Gratuit, avec pub')+'</div><button class="btn ghost" data-act="toggle-premium" style="width:auto;padding:8px 12px">'+(isPremium()?'Repasser en gratuit':'Mode Premium (test)')+'</button></div><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Gratuit : une pub avant chaque scène. Premium : aucune pub.</p></div>'
     +'<a class="prof" href="https://myfrenchteacher.fr" target="_blank" rel="noopener">🎓 Un vrai prof pour aller plus vite — <b>15 min d\'essai gratuites</b></a>'
     +'<p style="padding:6px 18px 20px;font-size:12px;color:var(--muted)">Prototype MyFrenchTeacher · <a href="#" data-act="feedback" style="color:inherit">Signaler un problème</a> · <a href="https://veget44.github.io/MFTSITE/privacy.html" target="_blank" rel="noopener" style="color:inherit">Confidentialité</a></p></div>'+nav();
 }
@@ -577,10 +577,10 @@ function signOut(){ AUTH=null; PLAN=null; lsSet("mft2_auth",null); lsSet("mft2_p
 if(AUTH) refreshPlan();
 // ───────────── Scene ─────────────
 var AD_SECONDS=8;
-function isPremium(){ return (PLAN&&/^premium/.test(PLAN.plan||"")&&PLAN.used<PLAN.quota) || (DEV && !!ls("mft2_premium", false)); }
+function isPremium(){ return (PLAN&&/^premium/.test(PLAN.plan||"")&&PLAN.used<PLAN.quota) || !!ls("mft2_premium", true); }
 var DEV=/[?&]dev=1/.test(location.search);
 function renderScene(id){ if(!AUTH){ if(!isPremium()) return showAd(id); return renderPrep(id); }
-  sbRpc("start_scene").then(function(r){ if(r){ PLAN=Object.assign(PLAN||{}, r); lsSet("mft2_plan",PLAN); if(r.reason==="quota") toast("Quota Premium du mois atteint : tu continues gratuitement, avec pub."); } if(r && !r.ad) renderPrep(id); else if(!r && isPremium()) renderPrep(id); else showAd(id); }).catch(function(){ showAd(id); }); }
+  sbRpc("start_scene").then(function(r){ if(r){ PLAN=Object.assign(PLAN||{}, r); lsSet("mft2_plan",PLAN); if(r.reason==="quota") toast("Quota Premium du mois atteint : tu continues gratuitement, avec pub."); } if((r && !r.ad) || isPremium()) renderPrep(id); else if(!r && isPremium()) renderPrep(id); else showAd(id); }).catch(function(){ showAd(id); }); }
 function renderPrep(id){
   cleanupScene(); view.scene=null;
   var sc=sceneById(id), p=PEOPLE[sc.who], key="mft2_prep_"+id, cached=ls(key,null);
