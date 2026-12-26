@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MFT — comparer les voix</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#F6EFE3;color:#1E2B55;margin:0;padding:18px;max-width:640px;margin:auto}
+h1{font-size:22px;margin:4px 0 2px}p.m{color:#7A6F60;font-size:14px;margin:0 0 14px}
+.c{background:#FFFDF8;border:1px solid #E6DCCB;border-radius:14px;padding:12px 14px;margin:10px 0}
+.t{font-size:15px;margin-bottom:8px}.who{font-size:12px;color:#7A6F60;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+button{border:0;border-radius:10px;padding:9px 12px;margin:3px 6px 3px 0;font:600 14px system-ui;cursor:pointer;background:#1E2B55;color:#fff}
+button.b{background:#D9473B}button:disabled{opacity:.5}
+</style></head><body>
+<h1>Comparer les voix</h1>
+<p class="m">Même phrase, même personnage. <b>WaveNet</b> = voix actuelle (≈ 0,0005 $ par réplique). <b>Chirp HD</b> = voix plus humaine (≈ 0,004 $ par réplique, 7× plus cher).</p>
+<div id="list"></div>
+<script>
+var API="https://mftbackend-production.up.railway.app";
+var L=[
+ ["Sophie · boulangère","shimmer","Bonjour ! Qu'est-ce que je vous sers ce matin ? Il me reste des croissants tout chauds."],
+ ["Julien · serveur","ash","Et voilà, un café et un croissant. Ça fera quatre euros cinquante, s'il vous plaît."],
+ ["Claire · conseillère","sage","J'ai bien reçu votre CV. Vous pouvez m'expliquer ce trou de deux ans, entre 2021 et 2023 ?"],
+ ["Marc · maître d'hôtel","onyx","Je suis vraiment désolé, monsieur. Je vous rapporte le bon plat tout de suite, et le dessert est offert."],
+ ["Amina · pharmacienne","nova","Vous avez de la fièvre depuis combien de temps ? Vous prenez déjà des médicaments ?"]
+];
+var cur=null;
+document.getElementById("list").innerHTML=L.map(function(x,i){return '<div class="c"><div class="who">'+x[0]+'</div><div class="t">'+x[2]+'</div><button data-i="'+i+'" data-e="wavenet">▶ WaveNet</button><button class="b" data-i="'+i+'" data-e="chirp">▶ Chirp HD</button></div>';}).join("");
+document.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;var x=L[b.dataset.i];b.disabled=true;
+ fetch(API+"/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:x[2],voice:x[1],engine:b.dataset.e})})
+ .then(function(r){if(!r.ok)throw 0;return r.blob();}).then(function(bl){if(cur)cur.pause();cur=new Audio(URL.createObjectURL(bl));cur.play();})
+ .catch(function(){alert("Voix indisponible pour le moment.");}).finally(function(){b.disabled=false;});});
+</script>
+</body></html>
