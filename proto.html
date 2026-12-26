@@ -575,6 +575,11 @@ function sendLink(email){ return sbFetch("/auth/v1/otp?redirect_to="+encodeURICo
 function verifyCode(email, code){ return sbFetch("/auth/v1/verify",{method:"POST",body:JSON.stringify({type:"email", email:email, token:code})}).then(function(r){ return r.json(); }).then(function(j){ if(!j.access_token) return false; AUTH={at:j.access_token, rt:j.refresh_token, exp:Date.now()+(j.expires_in||3600)*1000, email:email}; lsSet("mft2_auth",AUTH); return true; }); }
 function signOut(){ AUTH=null; PLAN=null; lsSet("mft2_auth",null); lsSet("mft2_plan",null); }
 if(AUTH) refreshPlan();
+// ───────────── Suivi anonyme (aucune donnée personnelle) ─────────────
+var DEVICE=ls("mft2_dev",null); if(!DEVICE){ DEVICE=Math.random().toString(36).slice(2,12)+Date.now().toString(36).slice(-4); lsSet("mft2_dev",DEVICE); }
+function track(ev, d){ try{ d=d||{}; var b={device:DEVICE, event:ev, scene:d.scene||null, level:d.level||S.level||null, stars:(d.stars==null?null:d.stars), turns:(d.turns==null?null:Math.min(200,d.turns)), secs:(d.secs==null?null:Math.min(7200,Math.round(d.secs))), mobile:/Mobi|Android|iPhone/i.test(navigator.userAgent)};
+  fetch(SB+"/rest/v1/app_events",{method:"POST",keepalive:true,headers:{apikey:SBK,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(b)}).catch(function(){}); }catch(e){} }
+(function(){ var k="mft2_open_"+new Date().toISOString().slice(0,10); if(!ls(k,false)){ lsSet(k,true); track("open"); } })();
 // ───────────── Scene ─────────────
 var AD_SECONDS=8;
 function isPremium(){ return (PLAN&&/^premium/.test(PLAN.plan||"")&&PLAN.used<PLAN.quota) || !!ls("mft2_premium", true); }
@@ -582,6 +587,7 @@ var DEV=/[?&]dev=1/.test(location.search);
 function renderScene(id){ if(!AUTH){ if(!isPremium()) return showAd(id); return renderPrep(id); }
   sbRpc("start_scene").then(function(r){ if(r){ PLAN=Object.assign(PLAN||{}, r); lsSet("mft2_plan",PLAN); if(r.reason==="quota") toast("Quota Premium du mois atteint : tu continues gratuitement, avec pub."); } if((r && !r.ad) || isPremium()) renderPrep(id); else if(!r && isPremium()) renderPrep(id); else showAd(id); }).catch(function(){ showAd(id); }); }
 function renderPrep(id){
+  track("prep_view",{scene:id});
   cleanupScene(); view.scene=null;
   var sc=sceneById(id), p=PEOPLE[sc.who], key="mft2_prep_"+id, cached=ls(key,null);
   $app.innerHTML='<div class="scroll"><div class="top"><div><div class="kicker">'+esc(sc.level)+' · '+esc(sc.place)+'</div><div class="h1">'+esc(sc.title)+'</div></div><button class="iconbtn" data-act="quit" aria-label="Retour" style="color:var(--ink)">✕</button></div>'
@@ -597,6 +603,7 @@ function renderPrep(id){
    .catch(function(){ var el=document.getElementById("prepList"); if(el) el.textContent="Pas de connexion : tu peux quand même commencer."; });
 }
 function showAd(id){
+  track("ad_view",{scene:id});
   cleanupScene(); view.scene=null;
   var sc=sceneById(id), left=AD_SECONDS;
   $app.innerHTML='<div class="ad"><div class="top2"><span>Publicité</span><span class="count" id="adCount">'+left+' s</span></div>'
@@ -614,14 +621,15 @@ function showAd(id){
 function startScene(id){
   cleanupScene();
   var sc=sceneById(id), p=PEOPLE[sc.who], slow=RANK[sc.level]<=RANK.A2;
-  var st={ msgs:[], turns:0, busy:false, ended:false, typing:false, slow:slow };
+  var st={ msgs:[], turns:0, busy:false, ended:false, typing:false, slow:slow, t0:Date.now() };
+  track("scene_start",{scene:id, level:sc.level});
   $app.innerHTML='<div class="sceneTop"><div class="bar"><button class="iconbtn" data-act="quit" aria-label="Quitter">✕</button><span class="kicker" style="color:var(--paper)" id="turns">'+esc(p.name)+' · '+esc(p.role)+'</span><button class="pill'+(slow?' on':'')+'" data-act="slow">🐢 Lent</button></div>'
     +'<div class="goal">🎯 '+esc(sc.goal_fr)+'<div style="font-size:11.5px;opacity:.75;margin-top:2px">'+esc(sc.goal_en)+'</div></div></div>'
     +'<div class="stage" id="stage"></div>'
     +'<div class="talk" id="talk"></div>'
     +'<div id="ctl"></div>';
   var talk=document.getElementById("talk"), ctl=document.getElementById("ctl");
-  talk.addEventListener("click", function(e){ var b=e.target.closest(".bub.say"); if(!b||b.dataset.tr) return; b.dataset.tr="1"; var t=b.getAttribute("data-text"); var d=document.createElement("div"); d.style.cssText="font-size:13px;color:#7A6F60;margin-top:4px;font-style:italic"; d.textContent="…"; b.appendChild(d);
+  talk.addEventListener("click", function(e){ var b=e.target.closest(".bub.say"); if(!b||b.dataset.tr) return; b.dataset.tr="1"; track("translate",{scene:(view.scene&&view.scene.sc||{}).id}); var t=b.getAttribute("data-text"); var d=document.createElement("div"); d.style.cssText="font-size:13px;color:#7A6F60;margin-top:4px;font-style:italic"; d.textContent="…"; b.appendChild(d);
     api("/diagnostic",{max_tokens:200, system:"Translate the French sentence into natural English. Reply with the translation only.", messages:[{role:"user", content:t}]}).then(function(r){ return r.json(); }).then(function(j){ var x=""; (j.content||[]).forEach(function(c){ if(c.type==="text") x+=c.text; }); d.textContent="🇬🇧 "+(x.trim()||"—"); }).catch(function(){ d.textContent="Traduction indisponible"; }); });
   view.ch = Character(document.getElementById("stage"), p, "c"+Math.random().toString(36).slice(2,7));
   function scrollDown(){ talk.scrollTop=talk.scrollHeight; }
@@ -641,7 +649,7 @@ function startScene(id){
       view.listener = Listener(
         function(live){ if(!liveBub) liveBub=bubble("user", live, "live"); else liveBub.innerHTML='<small>Toi</small>'+esc(live); scrollDown(); },
         function(fin){ if(liveBub){ liveBub.remove(); liveBub=null; } confirmSay(fin); },
-        function(){ if(liveBub){ liveBub.remove(); liveBub=null; } view.ch && view.ch.listen(false); var m=document.getElementById("mic"); if(m) m.classList.remove("on"); if(window.__micDenied){ window.__micDenied=false; toast("Micro bloqué : autorise-le dans les réglages du navigateur. En attendant, écris ta réponse."); st.typing=true; controls(); } }
+        function(){ if(liveBub){ liveBub.remove(); liveBub=null; } view.ch && view.ch.listen(false); var m=document.getElementById("mic"); if(m) m.classList.remove("on"); if(window.__micDenied){ window.__micDenied=false; track("mic_denied"); toast("Micro bloqué : autorise-le dans les réglages du navigateur. En attendant, écris ta réponse."); st.typing=true; controls(); } }
       );
     }
     if(view.listener.isActive()) { view.listener.stop(); return; }
@@ -720,7 +728,7 @@ function renderReview(){
   chat(reviewPrompt(sc), [{role:"user", content:"Conversation :\n"+transcript}], 1600).then(function(t){
     var m=t.match(/\{[\s\S]*\}/); var R=null; try{ R=m?JSON.parse(m[0]):null; }catch(pe){ window.__reviewRaw=t; } if(!R) throw new Error("json");
     var nStars=Math.max(1,Math.min(3,parseInt(R.stars)||1));
-    var prev=S.progress[sc.id]; S.progress[sc.id]={stars:Math.max(nStars, prev?prev.stars:0), at:Date.now()}; lsSet("mft2_progress",S.progress);
+    track("scene_done",{scene:sc.id, level:sc.level, stars:nStars, turns:v.st.turns, secs:(Date.now()-(v.st.t0||Date.now()))/1000}); var prev=S.progress[sc.id]; S.progress[sc.id]={stars:Math.max(nStars, prev?prev.stars:0), at:Date.now()}; lsSet("mft2_progress",S.progress);
     var nxt=null; for(var i=0;i<SCENES.length;i++){ if(SCENES[i].id===sc.id){ nxt=SCENES[(i+1)%SCENES.length]; break; } }
     var corr=(R.corrections||[]).slice(0,3);
     addCorrections(sc, corr);
@@ -749,7 +757,7 @@ function renderRev(){
   }
   $app.innerHTML=html+'<div style="height:12px"></div></div>'+nav();
 }
-function rvStart(mode){ var list=dueItems(); if(!list.length) list=items().slice().sort(function(a,b){return a.due-b.due;}).slice(0,8); RV={queue:list.map(function(x){return x.id;}), i:0, done:0, retry:{}}; rvShow(); }
+function rvStart(mode){ track("review_start"); var list=dueItems(); if(!list.length) list=items().slice().sort(function(a,b){return a.due-b.due;}).slice(0,8); RV={queue:list.map(function(x){return x.id;}), i:0, done:0, retry:{}}; rvShow(); }
 function rvItem(){ var id=RV.queue[RV.i]; return items().filter(function(x){return x.id===id;})[0]; }
 function rvShow(feedback){
   var it=rvItem();
@@ -803,13 +811,13 @@ $app.addEventListener("click", function(e){
   if(el.dataset.play){ renderScene(el.dataset.play); return; }
   if(el.dataset.say){ var v=view.scene; el.closest(".phr").remove(); if(v) v.userSays(el.dataset.say); return; }
   var a=el.dataset.act, vs=view.scene;
-  if(a==="quit"){ S.tab="home"; render(); return; }
+  if(a==="quit"){ if(vs && vs.sc && !vs.st.ended) track("scene_quit",{scene:vs.sc.id, level:vs.sc.level, turns:vs.st.turns, secs:(Date.now()-(vs.st.t0||Date.now()))/1000}); S.tab="home"; render(); return; }
   if(a==="review-retry"){ renderReview(); return; }
   if(a==="ad-go"){ renderPrep(el.dataset.id); return; }
   if(a==="prep-go"){ startScene(el.dataset.id); return; }
-  if(a==="prep-say"){ rvSpeak(el.dataset.fr); return; }
+  if(a==="prep-say"){ track("phrase_listen"); rvSpeak(el.dataset.fr); return; }
   if(a==="ad-premium"){ toast("Le paiement arrive bientôt : pour tester, active « Mode Premium (test) » dans le Profil."); return; }
-  if(a==="feedback"){ e.preventDefault(); var msg=prompt("Décris le problème ou ton idée (sans données personnelles) :"); if(msg&&msg.trim().length>=3){ fetch("https://pdxpggaerjdnaalgevwn.supabase.co/rest/v1/app_feedback",{method:"POST",headers:{"Content-Type":"application/json",apikey:"sb_publishable_-9Ph7Az-UKSsaINwpv52fw_L-VcN4f3",Prefer:"return=minimal"},body:JSON.stringify({message:msg.trim().slice(0,1000),level:S.level||null,ua:navigator.userAgent.slice(0,300)})}).then(function(r){ toast(r.ok?"Merci ! Message envoyé.":"Envoi impossible, réessaie plus tard."); }).catch(function(){ toast("Pas de connexion."); }); } return; }
+  if(a==="feedback"){ e.preventDefault(); var msg=prompt("Décris le problème ou ton idée (sans données personnelles) :"); if(msg&&msg.trim().length>=3){ fetch("https://pdxpggaerjdnaalgevwn.supabase.co/rest/v1/app_feedback",{method:"POST",headers:{"Content-Type":"application/json",apikey:"sb_publishable_-9Ph7Az-UKSsaINwpv52fw_L-VcN4f3",Prefer:"return=minimal"},body:JSON.stringify({message:msg.trim().slice(0,1000),level:S.level||null,ua:navigator.userAgent.slice(0,300)})}).then(function(r){ if(r.ok) track("feedback"); toast(r.ok?"Merci ! Message envoyé.":"Envoi impossible, réessaie plus tard."); }).catch(function(){ toast("Pas de connexion."); }); } return; }
   if(a==="ac-send"){ var em=(document.getElementById("acEmail").value||"").trim(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ toast("Adresse e-mail invalide."); return; } el.disabled=true; sendLink(em).then(function(ok){ el.disabled=false; if(ok){ lsSet("mft2_email",em); toast("E-mail envoyé ! Ouvre le lien (ou saisis le code) sur cet appareil."); document.getElementById("acCode").style.display="block"; } else toast("Envoi impossible, réessaie dans quelques minutes."); }); return; }
   if(a==="ac-verify"){ var em2=(document.getElementById("acEmail").value||"").trim()||ls("mft2_email",""), cd=(document.getElementById("acCodeIn").value||"").trim(); verifyCode(em2, cd).then(function(ok){ if(ok){ toast("Connecté·e !"); refreshPlan().then(renderMe); } else toast("Code incorrect ou expiré."); }); return; }
   if(a==="ac-out"){ signOut(); renderMe(); return; }
