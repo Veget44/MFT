@@ -115,6 +115,7 @@ body{font-size:16px}
 .lvl .b{width:48px;height:48px}.stamp{font-size:11.5px}
 .res p{line-height:1.45}.prof{font-size:15px;line-height:1.4}
 .d{font-size:13px;height:38px}
+.ticket .sw{width:46px;height:46px;border-radius:10px;border:1.5px solid;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
 </style>
 </head><body>
 <div id="app"></div>
@@ -534,23 +535,33 @@ function renderOnboarding(){
     +'</div><p style="padding:18px;font-size:12px;color:var(--muted)">Prototype · les personnages te parlent à voix haute, réponds au micro (ou au clavier).</p></div>';
 }
 
+function nextFor(){ var r=RANK[S.level||"A1"], pick=null;
+  [r, r+1, r-1].some(function(R){ return SCENES.some(function(x){ if(RANK[x.level]===R && !S.progress[x.id]){ pick=x; return true; } return false; }); });
+  return pick || SCENES.filter(function(x){ return !S.progress[x.id]; })[0] || SCENES[0]; }
 function renderHome(){
-  var sc=nextScene(), st=streak();
-  var days=["L","M","M","J","V","S","D"], d=new Date(), dow=(d.getDay()+6)%7, week="";
-  for(var i=0;i<7;i++){ var dd=new Date(d); dd.setDate(d.getDate()-dow+i); var k=dd.getFullYear()+"-"+(dd.getMonth()+1)+"-"+dd.getDate(); week+='<div class="d'+(S.days.indexOf(k)>=0?" on":"")+(i===dow?" today":"")+'">'+days[i]+'</div>'; }
-  var p=PEOPLE[sc.who];
-  var others = SCENES.filter(function(x){ return x.id!==sc.id; }).slice(0,3);
+  var sc=nextFor(), st=streak(), p=PEOPLE[sc.who];
+  var days=["L","M","M","J","V","S","D"], d=new Date(), dow=(d.getDay()+6)%7, week="", nWeek=0;
+  for(var i=0;i<7;i++){ var dd=new Date(d); dd.setDate(d.getDate()-dow+i); var k=dd.getFullYear()+"-"+(dd.getMonth()+1)+"-"+dd.getDate(); var on=S.days.indexOf(k)>=0; if(on) nWeek++; week+='<div class="d'+(on?" on":"")+(i===dow?" today":"")+'">'+days[i]+'</div>'; }
+  var L=LEVELS[RANK[S.level]]||LEVELS[1], mine=SCENES.filter(function(x){ return x.level===L.id; }), doneMine=mine.filter(function(x){ return S.progress[x.id]; }).length;
+  var more=mine.filter(function(x){ return x.id!==sc.id && !S.progress[x.id]; }).slice(0,3);
+  if(!more.length) more=SCENES.filter(function(x){ return x.id!==sc.id && !S.progress[x.id] && RANK[x.level]===RANK[S.level]+1; }).slice(0,3);
+  var due=0; try{ due=dueItems().length; }catch(e){}
+  var hour=d.getHours(), hello=hour<5?"Bonsoir":hour<18?"Bonjour":"Bonsoir";
   $app.innerHTML = '<div class="scroll">'
-    +'<div class="top"><div><div class="kicker">'+["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"][d.getDay()]+' · '+esc(S.level)+'</div><div class="h1">On parle&nbsp;?</div>'
+    +'<div class="top"><div><div class="kicker">'+["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"][d.getDay()]+'</div><div class="h1">'+hello+'&nbsp;!</div>'
     +'<svg class="scribble" width="120" height="8" viewBox="0 0 120 8"><path d="M2 5 C 30 1, 60 8, 118 3" stroke="#D9473B" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>'
-    +(st>0?'<div class="stamp">'+st+' jour'+(st>1?'s':'')+' d\'affilée</div>':'<div class="stamp">Jour 1</div>')+'</div>'
-    +'<div class="ticket"><div class="art">'+artFor(sc)+'</div><div class="body"><div class="kicker">Ta prochaine scène · '+esc(sc.level)+'</div>'
-    +'<div class="h2" style="font-size:22px">'+esc(sc.title)+'</div><div style="font-size:13px;color:var(--muted);margin:2px 0 10px">'+esc(sc.place)+' · avec '+esc(p.name)+'</div>'
+    +(st>0?'<div class="stamp">🔥 '+st+' jour'+(st>1?'s':'')+'</div>':'<div class="stamp green">Jour 1</div>')+'</div>'
+    +'<div class="ticket"><div class="art">'+artFor(sc)+'</div><div class="body"><div class="kicker">Ta prochaine scène</div>'
+    +'<div style="display:flex;align-items:center;gap:10px;margin:2px 0 2px">'+tile(sc)+'<div style="min-width:0"><div class="h2" style="font-size:21px">'+esc(sc.title)+'</div><div style="font-size:13.5px;color:var(--muted)">'+esc(sc.place.replace(" · ",", "))+', avec '+esc(p.name)+'</div></div></div>'
+    +'<div style="font-size:14px;margin:8px 0 12px">🎯 '+esc(sc.goal_fr)+'</div>'
     +'<button class="btn" data-play="'+sc.id+'">🎙 Parler à '+esc(p.name)+'</button></div></div>'
-    +'<div class="sect"><span class="h2">Ta semaine</span></div><div class="week">'+week+'</div>'
-    +'<div class="sect"><span class="h2">Autres scènes</span></div><div class="list">'
-    +others.map(function(x){ var pr=S.progress[x.id]; return '<div class="row" data-play="'+x.id+'">'+tile(x)+'<div><div class="n">'+esc(x.title)+'</div><div class="s">'+esc(x.place)+' · '+x.level+'</div></div><div class="st">'+(pr?stars(pr.stars):'›')+'</div></div>'; }).join("")
-    +'</div></div>'+nav();
+    +(due?'<div class="row" data-tab="rev" style="margin:4px 16px 0;box-shadow:3px 3px 0 var(--ochre);border-color:var(--ochre)"><div class="sw" style="background:#E2A23B22;border-color:#E2A23B">🧠</div><div><div class="n">'+due+' expression'+(due>1?"s":"")+' à réviser</div><div class="s">2 minutes pour ne pas oublier</div></div><div class="st"><span class="go">›</span></div></div>':'')
+    +'<div class="lvlcard" data-tab="path" style="margin-top:14px"><div class="b" style="background:'+L.color+'">'+L.id+'</div><div style="flex:1;min-width:0"><div class="h2">'+esc(L.name)+'</div>'
+    +'<div class="pbar"><i style="width:'+Math.round(100*doneMine/Math.max(1,mine.length))+'%;background:'+L.color+'"></i></div><div class="ld">'+doneMine+' / '+mine.length+' scènes terminées · voir le parcours</div></div><div class="chev">›</div></div>'
+    +'<div class="sect"><span class="h2">Ta semaine</span><span style="font-size:13px;color:var(--muted)">'+nWeek+' jour'+(nWeek>1?"s":"")+' sur 7</span></div><div class="week">'+week+'</div>'
+    +(more.length?'<div class="sect"><span class="h2">Ensuite</span></div><div class="list">'
+    +more.map(function(x){ return '<div class="row" data-play="'+x.id+'">'+tile(x)+'<div style="min-width:0"><div class="n">'+esc(x.title)+'</div><div class="s">'+esc(x.place.replace(" · ",", "))+'<br>avec '+esc(PEOPLE[x.who].name)+'</div></div><div class="st"><span class="go">›</span></div></div>'; }).join("")+'</div>':'')
+    +'<div style="height:12px"></div></div>'+nav();
 }
 
 var ICONS=[[/boulang|baguette/i,"🥖"],[/supermarch|caisse/i,"🛒"],[/caf[eé]|sucre/i,"☕"],[/restaurant|plat|allergie|faim/i,"🍽️"],[/pharmac/i,"💊"],[/m[ée]decin|cabinet m/i,"🩺"],
