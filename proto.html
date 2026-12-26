@@ -116,6 +116,7 @@ body{font-size:16px}
 .res p{line-height:1.45}.prof{font-size:15px;line-height:1.4}
 .d{font-size:13px;height:38px}
 .ticket .sw{width:46px;height:46px;border-radius:10px;border:1.5px solid;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+.ticket .art{height:230px;line-height:0}.ticket .art svg{display:block}
 </style>
 </head><body>
 <div id="app"></div>
@@ -522,8 +523,7 @@ function nav(){
     +'<button data-tab="me" class="'+(S.tab==="me"?"on":"")+'">'+ICON.me+'Profil</button></div>';
 }
 function artFor(sc){
-  var c=sc.color;
-  return '<svg viewBox="0 0 300 110" width="100%" height="110" preserveAspectRatio="xMidYMid slice"><rect width="300" height="110" fill="#F3D9A7"/><rect width="300" height="24" fill="'+c+'"/><g stroke="#FFFDF8" stroke-width="10"><path d="M20 0V24M70 0V24M120 0V24M170 0V24M220 0V24M270 0V24"/></g><rect x="30" y="70" width="240" height="40" fill="#9C6B3E" stroke="#1D1A16" stroke-width="1.5"/><circle cx="90" cy="66" r="16" fill="'+c+'" stroke="#1D1A16" stroke-width="1.2"/><circle cx="120" cy="64" r="14" fill="#C9D86B" stroke="#1D1A16" stroke-width="1.2"/><circle cx="200" cy="64" r="12" fill="#D9473B" stroke="#1D1A16" stroke-width="1.2"/><rect x="232" y="34" width="46" height="26" fill="#FFFDF8" stroke="#1D1A16" stroke-width="1.2" transform="rotate(6 255 47)"/><text x="240" y="52" font-family="Georgia" font-size="12" font-weight="700" fill="#1D1A16" transform="rotate(6 255 47)">'+esc(sc.level)+'</text></svg>';
+  var p=PEOPLE[sc.who]; return svgFor(p, "art"+String(sc.id).replace(/[^a-z0-9]/gi,"")).replace('preserveAspectRatio="xMidYMid slice"', 'preserveAspectRatio="xMidYMid slice" width="100%" height="100%"');
 }
 
 function renderOnboarding(){
