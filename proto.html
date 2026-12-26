@@ -548,7 +548,7 @@ function renderMe(){
     +["A0","A1","A2","B1","B2","C1","C2"].map(function(l){ return '<button data-level="'+l+'" style="'+(l===S.level?'background:var(--ochre)':'')+'"><b>'+l+'</b><span>'+LEVELS[RANK[l]].name+'</span></button>'; }).join("")+'</div></div>'
     +'<div class="res"><div class="kicker">Abonnement</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px"><div class="h2">'+(isPremium()?'Premium (test) ✓':'Gratuit, avec pub')+'</div><button class="btn ghost" data-act="toggle-premium" style="width:auto;padding:8px 12px">'+(isPremium()?'Repasser en gratuit':'Mode Premium (test)')+'</button></div><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Gratuit : une pub avant chaque scène. Premium : aucune pub.</p></div>'
     +'<a class="prof" href="https://myfrenchteacher.fr" target="_blank" rel="noopener">🎓 Un vrai prof pour aller plus vite — <b>15 min d\'essai gratuites</b></a>'
-    +'<p style="padding:6px 18px 20px;font-size:12px;color:var(--muted)">Prototype MyFrenchTeacher · <a href="https://veget44.github.io/MFTSITE/privacy.html" target="_blank" rel="noopener" style="color:inherit">Confidentialité</a></p></div>'+nav();
+    +'<p style="padding:6px 18px 20px;font-size:12px;color:var(--muted)">Prototype MyFrenchTeacher · <a href="#" data-act="feedback" style="color:inherit">Signaler un problème</a> · <a href="https://veget44.github.io/MFTSITE/privacy.html" target="_blank" rel="noopener" style="color:inherit">Confidentialité</a></p></div>'+nav();
 }
 
 // ───────────── Scene ─────────────
@@ -567,7 +567,7 @@ function renderPrep(id){
     el.innerHTML=list.map(function(x){ return '<div class="row" data-act="prep-say" data-fr="'+esc(x.fr)+'" style="margin:6px 0;cursor:pointer"><div><div class="n">🔊 '+esc(x.fr)+'</div><div class="s">'+esc(x.en||"")+'</div></div></div>'; }).join(""); }
   if(cached) return show(cached);
   api("/diagnostic",{max_tokens:400, system:"Tu aides un apprenant de français (niveau "+sc.level+"). Donne 4 phrases courtes et naturelles qu'il pourra dire dans cette situation, adaptées à son niveau. Réponds UNIQUEMENT en JSON: [{\"fr\":\"...\",\"en\":\"...\"}]", messages:[{role:"user", content:"Situation : "+sc.title+" ("+sc.place+"). Objectif : "+sc.goal_fr+". "+(sc.context||"")}]})
-   .then(function(r){ return r.json(); }).then(function(j){ var x=""; (j.content||[]).forEach(function(c){ if(c.type==="text") x+=c.text; }); var m=x.match(/\[[\s\S]*\]/); var list=m?JSON.parse(m[0]):[]; list=list.filter(function(o){ return o&&o.fr; }).slice(0,5); if(list.length) lsSet(key,list); show(list); })
+   .then(function(r){ return r.json(); }).then(function(j){ var x=""; (j.content||[]).forEach(function(c){ if(c.type==="text") x+=c.text; }); var list=[]; (x.match(/\{[^{}]*\}/g)||[]).forEach(function(o){ try{ list.push(JSON.parse(o)); }catch(e){} }); list=list.filter(function(o){ return o&&o.fr; }).slice(0,5); if(list.length) lsSet(key,list); show(list); })
    .catch(function(){ var el=document.getElementById("prepList"); if(el) el.textContent="Pas de connexion : tu peux quand même commencer."; });
 }
 function showAd(id){
@@ -783,6 +783,7 @@ $app.addEventListener("click", function(e){
   if(a==="prep-go"){ startScene(el.dataset.id); return; }
   if(a==="prep-say"){ rvSpeak(el.dataset.fr); return; }
   if(a==="ad-premium"){ toast("Le paiement arrive bientôt : pour tester, active « Mode Premium (test) » dans le Profil."); return; }
+  if(a==="feedback"){ e.preventDefault(); var msg=prompt("Décris le problème ou ton idée (sans données personnelles) :"); if(msg&&msg.trim().length>=3){ fetch("https://pdxpggaerjdnaalgevwn.supabase.co/rest/v1/app_feedback",{method:"POST",headers:{"Content-Type":"application/json",apikey:"sb_publishable_-9Ph7Az-UKSsaINwpv52fw_L-VcN4f3",Prefer:"return=minimal"},body:JSON.stringify({message:msg.trim().slice(0,1000),level:S.level||null,ua:navigator.userAgent.slice(0,300)})}).then(function(r){ toast(r.ok?"Merci ! Message envoyé.":"Envoi impossible, réessaie plus tard."); }).catch(function(){ toast("Pas de connexion."); }); } return; }
   if(a==="toggle-premium"){ lsSet("mft2_premium", !isPremium()); renderMe(); return; }
   if(a==="rv-start"){ rvStart(el.dataset.mode); return; }
   if(a==="rv-check"){ rvCheck(); return; }
