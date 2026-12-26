@@ -89,7 +89,7 @@ body{font-family:"Segoe UI",-apple-system,system-ui,Roboto,sans-serif;color:var(
 .choice button{background:var(--card);border:1.5px solid var(--ink);border-radius:12px;padding:12px 10px;box-shadow:3px 3px 0 var(--ink);font-family:inherit;text-align:left;cursor:pointer}
 .choice b{font-family:Georgia,serif;font-size:18px;display:block}
 .choice span{font-size:12px;color:var(--muted)}
-.toast{position:absolute;left:16px;right:16px;bottom:90px;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px;font-size:13px;z-index:9}
+.confirm{margin:6px 14px 6px auto;max-width:90%;background:#DCE5FF;border:1.5px solid var(--ink);border-radius:14px;padding:9px 12px}.confirm small{display:block;font-size:10.5px;color:var(--muted);font-weight:800;letter-spacing:.06em;text-transform:uppercase}.confirm .txt{font-size:15px;margin:2px 0 8px;outline:none}.confirm .row2{display:flex;gap:6px}.confirm .row2 button{flex:1;border:1.5px solid var(--ink);border-radius:9px;padding:7px 4px;font-weight:800;font-size:12.5px;background:var(--card);cursor:pointer;font-family:inherit}.confirm .row2 .go{background:var(--green);color:#fff;position:relative;overflow:hidden}.confirm .bar{position:absolute;left:0;bottom:0;height:3px;background:rgba(255,255,255,.8);width:100%;transition:width linear}.badge{display:inline-block;min-width:18px;padding:1px 5px;border-radius:9px;background:var(--red);color:#fff;font-size:10px;margin-left:3px}.rv input{width:100%;border:1.5px solid var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit;background:#fff;margin-top:8px}.rv .btns{display:flex;gap:8px;margin-top:10px}.rv .btns button{flex:1}.ok-msg{color:var(--green);font-weight:800}.ko-msg{color:var(--red);font-weight:800}.toast{position:absolute;left:16px;right:16px;bottom:90px;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px;font-size:13px;z-index:9}
 </style>
 </head><body>
 <div id="app"></div>
@@ -159,6 +159,13 @@ function nextScene(){
   for(var j=0;j<SCENES.length;j++){ if(!S.progress[SCENES[j].id]) return SCENES[j]; }
   return SCENES[0];
 }
+var BOX_DAYS=[1,3,7,14,30];
+function items(){ return ls("mft2_items", []); }
+function saveItems(a){ lsSet("mft2_items", a); }
+function dueItems(){ var now=Date.now(); return items().filter(function(x){ return x.due<=now; }); }
+function addCorrections(sc, corr){ var a=items(); (corr||[]).forEach(function(c){ if(!c||!c.right) return; var id=(sc.id+"|"+c.right).toLowerCase(); if(a.some(function(x){return x.id===id;})) return; a.push({id:id, scene:sc.id, title:sc.title, level:sc.level, wrong:c.wrong||"", right:c.right, why:c.why||"", box:0, due:Date.now()+86400000, added:Date.now()}); }); saveItems(a); }
+function norm(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
+function similar(a,b){ a=norm(a); b=norm(b); if(!a||!b) return 0; var m=a.length,n=b.length,d=[],i,j; for(i=0;i<=m;i++){ d[i]=[i]; } for(j=0;j<=n;j++) d[0][j]=j; for(i=1;i<=m;i++) for(j=1;j<=n;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return 1-d[m][n]/Math.max(m,n); }
 function stars(n){ var s=""; for(var i=0;i<3;i++) s+= i<n ? "★" : "☆"; return s; }
 
 // ───────────── API ─────────────
@@ -468,6 +475,7 @@ function toast(msg){ var t=document.createElement("div"); t.className="toast"; t
 var ICON = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>',
   path:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20c4-1 4-6 8-7s4-6 8-9"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="4" r="2"/></svg>',
+  rev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg>',
   mic:'<svg viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2z"/></svg>'
 };
@@ -475,6 +483,7 @@ function nav(){
   return '<div class="nav">'
     +'<button data-tab="home" class="'+(S.tab==="home"?"on":"")+'">'+ICON.home+'Accueil</button>'
     +'<button data-tab="path" class="'+(S.tab==="path"?"on":"")+'">'+ICON.path+'Parcours</button>'
+    +'<button data-tab="rev" class="'+(S.tab==="rev"?"on":"")+'">'+ICON.rev+'Révisions'+(dueItems().length?'<span class="badge">'+dueItems().length+'</span>':'')+'</button>'
     +'<button data-tab="me" class="'+(S.tab==="me"?"on":"")+'">'+ICON.me+'Profil</button></div>';
 }
 function artFor(sc){
@@ -560,7 +569,7 @@ function renderScene(id){
     if(!view.listener){
       view.listener = Listener(
         function(live){ if(!liveBub) liveBub=bubble("user", live, "live"); else liveBub.innerHTML='<small>Toi</small>'+esc(live); scrollDown(); },
-        function(fin){ if(liveBub){ liveBub.remove(); liveBub=null; } userSays(fin); },
+        function(fin){ if(liveBub){ liveBub.remove(); liveBub=null; } confirmSay(fin); },
         function(){ if(liveBub){ liveBub.remove(); liveBub=null; } view.ch && view.ch.listen(false); var m=document.getElementById("mic"); if(m) m.classList.remove("on"); }
       );
     }
@@ -568,6 +577,21 @@ function renderScene(id){
     view.ch.listen(true);
     var m=document.getElementById("mic"); if(m) m.classList.add("on");
     view.listener.start();
+  }
+  function confirmSay(text){
+    var box=document.createElement("div"); box.className="confirm";
+    box.innerHTML='<small>L\'app a compris</small><div class="txt">'+esc(text)+'</div><div class="row2"><button data-c="redo">🎙 Redire</button><button data-c="edit">✏️ Corriger</button><button data-c="go" class="go">Envoyer<span class="bar"></span></button></div>';
+    talk.appendChild(box); scrollDown();
+    var bar=box.querySelector(".bar"), timer=null, sent=false;
+    function send(){ if(sent) return; sent=true; clearTimeout(timer); var t=box.querySelector(".txt").textContent.trim(); box.remove(); if(t) userSays(t); }
+    function stopTimer(){ clearTimeout(timer); bar.style.transition="none"; bar.style.width="0"; }
+    requestAnimationFrame(function(){ bar.style.transitionDuration="2.5s"; bar.style.width="0%"; });
+    timer=setTimeout(send, 2500);
+    box.addEventListener("click", function(e){ var b=e.target.closest("button"); if(!b) return; e.stopPropagation();
+      if(b.dataset.c==="go") send();
+      else if(b.dataset.c==="redo"){ stopTimer(); sent=true; box.remove(); setTimeout(startListening, 100); }
+      else if(b.dataset.c==="edit"){ stopTimer(); var tx=box.querySelector(".txt"); tx.contentEditable="true"; tx.focus(); b.textContent="✓ OK"; b.dataset.c="go"; }
+    });
   }
   function characterSays(text){
     var ended = /\[FIN\]/.test(text);
@@ -628,6 +652,7 @@ function renderReview(){
     var prev=S.progress[sc.id]; S.progress[sc.id]={stars:Math.max(nStars, prev?prev.stars:0), at:Date.now()}; lsSet("mft2_progress",S.progress);
     var nxt=null; for(var i=0;i<SCENES.length;i++){ if(SCENES[i].id===sc.id){ nxt=SCENES[(i+1)%SCENES.length]; break; } }
     var corr=(R.corrections||[]).slice(0,3);
+    addCorrections(sc, corr);
     $app.innerHTML='<div class="scroll"><div class="top"><div><div class="kicker">'+(R.success?"Scène réussie":"Scène terminée")+'</div><div class="h1">'+esc(sc.title)+'</div></div><div class="stamp'+(R.success?' green':'')+'">'+(R.success?'Objectif atteint':'À retenter')+'</div></div>'
       +'<div class="res"><div style="font-size:22px;color:var(--ochre);letter-spacing:2px">'+stars(nStars)+'</div><div style="font-size:14px;margin-top:4px">'+esc(R.summary||"")+'</div></div>'
       +(corr.length?'<div class="sect"><span class="h2">À corriger</span></div>':'')
@@ -641,12 +666,61 @@ function renderReview(){
   });
 }
 
+var RV={queue:[], i:0, done:0};
+function renderRev(){
+  var all=items(), due=dueItems();
+  var html='<div class="scroll"><div class="top"><div><div class="kicker">Tes erreurs, revues au bon moment</div><div class="h1">Révisions</div></div>'+(due.length?'<div class="stamp">'+due.length+' à revoir</div>':'')+'</div>';
+  if(!all.length){ html+='<div class="res"><div class="h2">Rien à réviser pour l\'instant</div><p style="font-size:14px;margin-top:6px;color:var(--muted)">Termine une scène : tes corrections arriveront ici et reviendront après 1, 3, 7, 14 puis 30 jours.</p></div>'; }
+  else {
+    html+='<div class="res"><div class="kicker">Ta mémoire</div><div class="h2" style="margin-top:4px">'+all.length+' phrase'+(all.length>1?'s':'')+' · '+all.filter(function(x){return x.box>=3;}).length+' bien ancrée'+(all.filter(function(x){return x.box>=3;}).length>1?'s':'')+'</div></div>';
+    html+='<div style="padding:0 16px"><button class="btn" data-act="rv-start" data-mode="due">'+(due.length?'Réviser maintenant ('+due.length+')':'Rien d\'urgent : réviser quand même')+'</button></div>';
+    html+='<div class="sect"><span class="h2">Tes phrases</span></div><div class="list">'+all.slice().sort(function(a,b){return a.due-b.due;}).map(function(x){ var d=Math.max(0,Math.ceil((x.due-Date.now())/86400000)); return '<div class="row" style="cursor:default"><div style="flex:1"><div class="n" style="font-size:15px">'+esc(x.right)+'</div><div class="s">'+esc(x.title)+' · '+(d===0?'à revoir aujourd\'hui':'dans '+d+' j')+'</div></div><div class="st">'+"●●●●●".slice(0,x.box)+"○○○○○".slice(0,5-x.box)+'</div></div>'; }).join("")+'</div>';
+  }
+  $app.innerHTML=html+'<div style="height:12px"></div></div>'+nav();
+}
+function rvStart(mode){ var list=dueItems(); if(!list.length) list=items().slice().sort(function(a,b){return a.due-b.due;}).slice(0,8); RV={queue:list.map(function(x){return x.id;}), i:0, done:0, retry:{}}; rvShow(); }
+function rvItem(){ var id=RV.queue[RV.i]; return items().filter(function(x){return x.id===id;})[0]; }
+function rvShow(feedback){
+  var it=rvItem();
+  if(!it){ $app.innerHTML='<div class="center"><div class="stamp green">Séance terminée</div><div class="h1">Bravo !</div><p style="color:var(--muted)">'+RV.done+' phrase'+(RV.done>1?'s':'')+' réussie'+(RV.done>1?'s':'')+'. Elles reviendront au bon moment.</p><button class="btn" data-tab="home" style="max-width:300px">Retour à l\'accueil</button><button class="btn ghost" data-tab="rev" style="max-width:300px">Voir mes révisions</button></div>'; return; }
+  var hint=RV.hint ? it.right.split(" ").map(function(w,k){ return k<2? w : w.charAt(0)+"…"; }).join(" ") : "";
+  $app.innerHTML='<div class="sceneTop"><div class="bar"><button class="iconbtn" data-tab="rev">✕</button><span class="kicker" style="color:var(--paper)">Révision '+(RV.i+1)+' / '+RV.queue.length+'</span><span></span></div></div>'
+   +'<div class="scroll"><div class="res rv"><div class="kicker">'+esc(it.title)+' · tu avais dit</div><div style="font-size:16px;color:var(--red);text-decoration:line-through;margin:4px 0">'+esc(it.wrong||"…")+'</div>'
+   +'<div style="font-size:13.5px;color:var(--muted)">💡 '+esc(it.why)+'</div>'
+   +'<div style="margin-top:12px;font-weight:700">Dis ou écris la bonne version :</div>'
+   +(hint?'<div style="font-family:Georgia,serif;font-size:17px;margin-top:6px;color:var(--blue)">'+esc(hint)+'</div>':'')
+   +'<input id="rvIn" autocomplete="off" placeholder="Ta réponse en français…" enterkeyhint="done">'
+   +(feedback||"")
+   +'<div class="btns"><button class="btn ghost" data-act="rv-mic">🎙 Dire</button><button class="btn blue" data-act="rv-check">Vérifier</button></div>'
+   +'<div class="btns"><button class="btn ghost" data-act="rv-hint">Indice</button><button class="btn ghost" data-act="rv-listen">🔊 Écouter</button></div></div></div>';
+  var inp=document.getElementById("rvIn"); if(inp){ inp.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); rvCheck(); } }); }
+}
+function rvAnswer(ok){
+  var it=rvItem(); var a=items(); var x=a.filter(function(y){return y.id===it.id;})[0];
+  if(ok){ if(!RV.retry[it.id]) { x.box=Math.min(5,x.box+1); } x.due=Date.now()+BOX_DAYS[Math.min(4,Math.max(0,x.box-1))]*86400000; RV.done++; }
+  else { x.box=0; x.due=Date.now()+86400000; if(!RV.retry[it.id]){ RV.retry[it.id]=1; RV.queue.push(it.id); } }
+  saveItems(a);
+}
+function rvCheck(){
+  var it=rvItem(); var v=(document.getElementById("rvIn")||{}).value||""; if(!v.trim()) return;
+  var ok=similar(v, it.right)>=0.85;
+  rvAnswer(ok); RV.hint=false;
+  var fb= ok ? '<p class="ok-msg" style="margin-top:8px">✓ Parfait !</p>' : '<p class="ko-msg" style="margin-top:8px">Presque. La bonne version :</p><div style="font-family:Georgia,serif;font-size:18px;font-weight:700">'+esc(it.right)+'</div><p style="font-size:12.5px;color:var(--muted)">Elle reviendra à la fin de la séance.</p>';
+  $app.querySelector(".rv").insertAdjacentHTML("beforeend", fb+'<div class="btns"><button class="btn" data-act="rv-next">Continuer →</button></div>');
+  $app.querySelectorAll("[data-act=rv-check],[data-act=rv-mic],[data-act=rv-hint]").forEach(function(b){ b.disabled=true; });
+  if(!ok) rvSpeak(it.right);
+}
+var rvAudio=null;
+function rvSpeak(text){ api("/tts", { text:text, voice:"coral", style:"Parle clairement, en articulant." }).then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){ if(rvAudio) try{rvAudio.pause();}catch(e){} rvAudio=new Audio(URL.createObjectURL(b)); rvAudio.play(); }).catch(function(){}); }
+function rvMic(){ if(!SR){ toast("Le micro n'est pas disponible ici : écris ta réponse."); return; } var rec=new SR(); rec.lang="fr-FR"; rec.interimResults=false; rec.onresult=function(e){ var t=e.results[0][0].transcript; var inp=document.getElementById("rvIn"); if(inp){ inp.value=t; rvCheck(); } }; try{ rec.start(); toast("Je t'écoute…"); }catch(e){} }
+
 // ───────────── Router + events ─────────────
 function render(){
   cleanupScene(); view.scene=null;
   if(!S.level) return renderOnboarding();
   if(S.tab==="path") return renderPath();
   if(S.tab==="me") return renderMe();
+  if(S.tab==="rev") return renderRev();
   return renderHome();
 }
 $app.addEventListener("click", function(e){
@@ -660,6 +734,12 @@ $app.addEventListener("click", function(e){
   var a=el.dataset.act, vs=view.scene;
   if(a==="quit"){ S.tab="home"; render(); return; }
   if(a==="review-retry"){ renderReview(); return; }
+  if(a==="rv-start"){ rvStart(el.dataset.mode); return; }
+  if(a==="rv-check"){ rvCheck(); return; }
+  if(a==="rv-next"){ RV.i++; rvShow(); return; }
+  if(a==="rv-hint"){ RV.hint=true; var keep=(document.getElementById("rvIn")||{}).value||""; rvShow(); var ni=document.getElementById("rvIn"); if(ni) ni.value=keep; return; }
+  if(a==="rv-listen"){ var it=rvItem(); if(it) rvSpeak(it.right); return; }
+  if(a==="rv-mic"){ rvMic(); return; }
   if(!vs) return;
   if(a==="mic"){ vs.startListening(); return; }
   if(a==="type"){ if(view.listener) view.listener.stop(); vs.st.typing=true; vs.controls(); var ti=document.getElementById("ti"); if(ti) ti.focus(); return; }
