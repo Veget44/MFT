@@ -89,7 +89,7 @@ body{font-family:"Segoe UI",-apple-system,system-ui,Roboto,sans-serif;color:var(
 .choice button{background:var(--card);border:1.5px solid var(--ink);border-radius:12px;padding:12px 10px;box-shadow:3px 3px 0 var(--ink);font-family:inherit;text-align:left;cursor:pointer}
 .choice b{font-family:Georgia,serif;font-size:18px;display:block}
 .choice span{font-size:12px;color:var(--muted)}
-.confirm{margin:6px 14px 6px auto;max-width:90%;background:#DCE5FF;border:1.5px solid var(--ink);border-radius:14px;padding:9px 12px}.confirm small{display:block;font-size:10.5px;color:var(--muted);font-weight:800;letter-spacing:.06em;text-transform:uppercase}.confirm .txt{font-size:15px;margin:2px 0 8px;outline:none}.confirm .row2{display:flex;gap:6px}.confirm .row2 button{flex:1;border:1.5px solid var(--ink);border-radius:9px;padding:7px 4px;font-weight:800;font-size:12.5px;background:var(--card);cursor:pointer;font-family:inherit}.confirm .row2 .go{background:var(--green);color:#fff;position:relative;overflow:hidden}.confirm .bar{position:absolute;left:0;bottom:0;height:3px;background:rgba(255,255,255,.8);width:100%;transition:width linear}.badge{display:inline-block;min-width:18px;padding:1px 5px;border-radius:9px;background:var(--red);color:#fff;font-size:10px;margin-left:3px}.rv input{width:100%;border:1.5px solid var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit;background:#fff;margin-top:8px}.rv .btns{display:flex;gap:8px;margin-top:10px}.rv .btns button{flex:1}.ok-msg{color:var(--green);font-weight:800}.ko-msg{color:var(--red);font-weight:800}.toast{position:absolute;left:16px;right:16px;bottom:90px;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px;font-size:13px;z-index:9}
+.confirm{margin:6px 14px 6px auto;max-width:90%;background:#DCE5FF;border:1.5px solid var(--ink);border-radius:14px;padding:9px 12px}.confirm small{display:block;font-size:10.5px;color:var(--muted);font-weight:800;letter-spacing:.06em;text-transform:uppercase}.confirm .txt{font-size:15px;margin:2px 0 8px;outline:none}.confirm .row2{display:flex;gap:6px}.confirm .row2 button{flex:1;border:1.5px solid var(--ink);border-radius:9px;padding:7px 4px;font-weight:800;font-size:12.5px;background:var(--card);cursor:pointer;font-family:inherit}.confirm .row2 .go{background:var(--green);color:#fff;position:relative;overflow:hidden}.confirm .bar{position:absolute;left:0;bottom:0;height:3px;background:rgba(255,255,255,.8);width:100%;transition:width linear}.badge{display:inline-block;min-width:18px;padding:1px 5px;border-radius:9px;background:var(--red);color:#fff;font-size:10px;margin-left:3px}.rv input{width:100%;border:1.5px solid var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit;background:#fff;margin-top:8px}.rv .btns{display:flex;gap:8px;margin-top:10px}.rv .btns button{flex:1}.ok-msg{color:var(--green);font-weight:800}.ko-msg{color:var(--red);font-weight:800}.ad{flex:1;display:flex;flex-direction:column;background:#1E2B55;color:#F6EFE2}.ad .top2{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.ad .slot{flex:1;margin:0 16px;border:1.5px dashed rgba(246,239,226,.5);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:10px}.ad .slot .big{font-family:Georgia,serif;font-size:26px;font-weight:700;line-height:1.15}.ad .slot ul{list-style:none;font-size:15px;line-height:1.9}.ad .foot{padding:16px;display:flex;flex-direction:column;gap:10px}.ad .count{font-variant-numeric:tabular-nums}.toast{position:absolute;left:16px;right:16px;bottom:90px;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px;font-size:13px;z-index:9}
 </style>
 </head><body>
 <div id="app"></div>
@@ -537,12 +537,31 @@ function renderMe(){
     +'<div class="res"><div class="kicker">Progression</div><div class="h2" style="margin-top:4px">'+done+' scène'+(done>1?'s':'')+' · '+total+' ★ · série de '+streak()+' jour'+(streak()>1?'s':'')+'</div></div>'
     +'<div class="res"><div class="kicker">Ton niveau</div><div class="choice" style="padding:8px 0 0">'
     +["A0","A1","A2","B1"].map(function(l){ return '<button data-level="'+l+'" style="'+(l===S.level?'background:var(--ochre)':'')+'"><b>'+l+'</b><span>'+LEVELS[RANK[l]].name+'</span></button>'; }).join("")+'</div></div>'
+    +'<div class="res"><div class="kicker">Abonnement</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px"><div class="h2">'+(isPremium()?'Premium (test) ✓':'Gratuit, avec pub')+'</div><button class="btn ghost" data-act="toggle-premium" style="width:auto;padding:8px 12px">'+(isPremium()?'Repasser en gratuit':'Mode Premium (test)')+'</button></div><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Gratuit : une pub avant chaque scène. Premium : aucune pub.</p></div>'
     +'<a class="prof" href="https://myfrenchteacher.fr" target="_blank" rel="noopener">🎓 Un vrai prof pour aller plus vite — <b>15 min d\'essai gratuites</b></a>'
     +'<p style="padding:6px 18px 20px;font-size:12px;color:var(--muted)">Prototype MyFrenchTeacher · <a href="https://veget44.github.io/MFTSITE/privacy.html" target="_blank" rel="noopener" style="color:inherit">Confidentialité</a></p></div>'+nav();
 }
 
 // ───────────── Scene ─────────────
-function renderScene(id){
+var AD_SECONDS=8;
+function isPremium(){ return !!ls("mft2_premium", false); }
+function renderScene(id){ if(!isPremium()) return showAd(id); startScene(id); }
+function showAd(id){
+  cleanupScene(); view.scene=null;
+  var sc=sceneById(id), left=AD_SECONDS;
+  $app.innerHTML='<div class="ad"><div class="top2"><span>Publicité</span><span class="count" id="adCount">'+left+' s</span></div>'
+   +'<div class="slot" id="adSlot"><div class="kicker" style="color:#E2A23B">MyFrenchTeacher Premium</div><div class="big">Parle sans pub,<br>progresse 2× plus</div>'
+   +'<ul><li>🎙 45 scènes vocales par mois</li><li>🗺️ Tout le parcours de A0 à C2</li><li>🧠 Révisions et bilans détaillés</li><li>🚫 Aucune publicité</li></ul>'
+   +'<div style="font-size:14px;opacity:.85">9,99 € / mois · 79 € / an</div></div>'
+   +'<div class="foot"><button class="btn" data-act="ad-premium">Découvrir Premium</button><button class="btn ghost" id="adGo" data-act="ad-go" data-id="'+id+'" disabled style="opacity:.5">La scène commence dans '+left+' s</button></div></div>';
+  var t=setInterval(function(){
+    left--; var c=document.getElementById("adCount"), g=document.getElementById("adGo");
+    if(!c||!g){ clearInterval(t); return; }
+    if(left>0){ c.textContent=left+" s"; g.textContent="La scène commence dans "+left+" s"; }
+    else { clearInterval(t); c.textContent="✓"; g.disabled=false; g.style.opacity=1; g.textContent="Commencer « "+sc.title+" » →"; }
+  },1000);
+}
+function startScene(id){
   cleanupScene();
   var sc=sceneById(id), p=PEOPLE[sc.who], slow=RANK[sc.level]<=RANK.A2;
   var st={ msgs:[], turns:0, busy:false, ended:false, typing:false, slow:slow };
@@ -734,6 +753,9 @@ $app.addEventListener("click", function(e){
   var a=el.dataset.act, vs=view.scene;
   if(a==="quit"){ S.tab="home"; render(); return; }
   if(a==="review-retry"){ renderReview(); return; }
+  if(a==="ad-go"){ startScene(el.dataset.id); return; }
+  if(a==="ad-premium"){ toast("Le paiement arrive bientôt : pour tester, active « Mode Premium (test) » dans le Profil."); return; }
+  if(a==="toggle-premium"){ lsSet("mft2_premium", !isPremium()); renderMe(); return; }
   if(a==="rv-start"){ rvStart(el.dataset.mode); return; }
   if(a==="rv-check"){ rvCheck(); return; }
   if(a==="rv-next"){ RV.i++; rvShow(); return; }
