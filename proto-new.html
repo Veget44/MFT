@@ -92,6 +92,16 @@ body{font-family:"Segoe UI",-apple-system,system-ui,Roboto,sans-serif;color:var(
 .choice span{font-size:12px;color:var(--muted)}
 .confirm{margin:6px 14px 6px auto;max-width:90%;background:#DCE5FF;border:1.5px solid var(--ink);border-radius:14px;padding:9px 12px}.confirm small{display:block;font-size:10.5px;color:var(--muted);font-weight:800;letter-spacing:.06em;text-transform:uppercase}.confirm .txt{font-size:15px;margin:2px 0 8px;outline:none}.confirm .row2{display:flex;gap:6px}.confirm .row2 button{flex:1;border:1.5px solid var(--ink);border-radius:9px;padding:7px 4px;font-weight:800;font-size:12.5px;background:var(--card);cursor:pointer;font-family:inherit}.confirm .row2 .go{background:var(--green);color:#fff;position:relative;overflow:hidden}.confirm .bar{position:absolute;left:0;bottom:0;height:3px;background:rgba(255,255,255,.8);width:100%;transition:width linear}.badge{display:inline-block;min-width:18px;padding:1px 5px;border-radius:9px;background:var(--red);color:#fff;font-size:10px;margin-left:3px}.rv input{width:100%;border:1.5px solid var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit;background:#fff;margin-top:8px}.rv .btns{display:flex;gap:8px;margin-top:10px}.rv .btns button{flex:1}.ok-msg{color:var(--green);font-weight:800}.ko-msg{color:var(--red);font-weight:800}.ad{flex:1;display:flex;flex-direction:column;background:#1E2B55;color:#F6EFE2}.ad .top2{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.ad .slot{flex:1;margin:0 16px;border:1.5px dashed rgba(246,239,226,.5);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:10px}.ad .slot .big{font-family:Georgia,serif;font-size:26px;font-weight:700;line-height:1.15}.ad .slot ul{list-style:none;font-size:15px;line-height:1.9}.ad .foot{padding:16px;display:flex;flex-direction:column;gap:10px}.ad .count{font-variant-numeric:tabular-nums}.toast{position:absolute;left:16px;right:16px;bottom:90px;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px;font-size:13px;z-index:9}
 /* lisibilité v2 */
+.row .sw{display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1}
+.row.done{opacity:.8}.row .stars{color:#C98A1E;font-size:15px;letter-spacing:1px}
+.row .todo{background:var(--red);color:#fff;border:1.5px solid var(--ink);border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800}
+.row .go{font-size:20px;color:var(--muted)}
+.pbar{height:7px;background:#E6DCCB;border-radius:4px;overflow:hidden;margin:6px 0 3px}.pbar i{display:block;height:100%;border-radius:4px}
+.lvlcard{display:flex;align-items:center;gap:12px;margin:12px 16px 8px;padding:12px;background:var(--card);border:1.5px solid var(--ink);border-radius:14px;cursor:pointer}
+.lvlcard.mine{box-shadow:3px 3px 0 var(--red);border-color:var(--red)}
+.lvlcard .b{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-weight:700;font-size:16px;color:#fff;flex-shrink:0}
+.lvlcard .ld{font-size:13px;color:var(--muted)}.lvlcard .me{background:var(--red);color:#fff;font:800 11px "Segoe UI",system-ui,sans-serif;border-radius:999px;padding:2px 8px;vertical-align:middle}
+.lvlcard .chev{font-size:18px;color:var(--muted);padding-left:4px}
 body{font-size:16px}
 .kicker{font-size:12px;letter-spacing:.07em}
 .row .n{font-size:17px}.row .s{font-size:13.5px;line-height:1.35}.row .st{font-size:14px}
@@ -539,17 +549,35 @@ function renderHome(){
     +'<button class="btn" data-play="'+sc.id+'">🎙 Parler à '+esc(p.name)+'</button></div></div>'
     +'<div class="sect"><span class="h2">Ta semaine</span></div><div class="week">'+week+'</div>'
     +'<div class="sect"><span class="h2">Autres scènes</span></div><div class="list">'
-    +others.map(function(x){ var pr=S.progress[x.id]; return '<div class="row" data-play="'+x.id+'"><div class="sw" style="background:'+x.color+'"></div><div><div class="n">'+esc(x.title)+'</div><div class="s">'+esc(x.place)+' · '+x.level+'</div></div><div class="st">'+(pr?stars(pr.stars):'›')+'</div></div>'; }).join("")
+    +others.map(function(x){ var pr=S.progress[x.id]; return '<div class="row" data-play="'+x.id+'">'+tile(x)+'<div><div class="n">'+esc(x.title)+'</div><div class="s">'+esc(x.place)+' · '+x.level+'</div></div><div class="st">'+(pr?stars(pr.stars):'›')+'</div></div>'; }).join("")
     +'</div></div>'+nav();
 }
 
+var ICONS=[[/boulang|baguette/i,"🥖"],[/supermarch|caisse/i,"🛒"],[/caf[eé]|sucre/i,"☕"],[/restaurant|plat|allergie|faim/i,"🍽️"],[/pharmac/i,"💊"],[/m[ée]decin|cabinet m/i,"🩺"],
+  [/march[ée]|melon/i,"🍈"],[/h[oô]tel|chambre !/i,"🛎️"],[/poste|timbre/i,"✉️"],[/sncf|gare|train|billet/i,"🚆"],[/coloc|appartement|loyer/i,"🏠"],[/f[eê]te/i,"🎉"],
+  [/[ée]cole|inscription/i,"🏫"],[/immobili|[ée]tat des lieux/i,"🔑"],[/mairie|papiers/i,"🏛️"],[/sport|abonnement/i,"🏋️"],[/location|rayure|voiture/i,"🚗"],
+  [/recrut|entretien|rh|salari/i,"💼"],[/banque|bnp|dossier/i,"🏦"],[/stade|joueur/i,"⚽"],[/d[iî]ner|d[ée]bat [àa] table/i,"🍷"],[/radio|inter|interview/i,"🎙️"],
+  [/tribunal|t[ée]moign/i,"⚖️"],[/apr[eè]s-vente|d[ée]fectueux/i,"🔧"],[/universit|sciences po|oral|m[ée]moire/i,"🎓"],[/rue|o[uù] est/i,"🗺️"]];
+function iconFor(x){ var t=x.place+" "+x.title; for(var i=0;i<ICONS.length;i++){ if(ICONS[i][0].test(t)) return ICONS[i][1]; } return "💬"; }
+function lvlColor(id){ for(var i=0;i<LEVELS.length;i++) if(LEVELS[i].id===id) return LEVELS[i].color; return "#7A6F60"; }
+function tile(x){ return '<div class="sw" style="background:'+lvlColor(x.level)+'22;border-color:'+lvlColor(x.level)+'">'+iconFor(x)+'</div>'; }
+var OPEN=ls("mft2_open",null);
 function renderPath(){
-  var html='<div class="scroll"><div class="top"><div><div class="kicker">Ton voyage</div><div class="h1">De A0 à C2</div></div></div>';
+  if(!OPEN){ OPEN={}; OPEN[S.level]=true; }
+  var total=SCENES.length, doneAll=SCENES.filter(function(x){ return S.progress[x.id]; }).length;
+  var html='<div class="scroll"><div class="top"><div><div class="kicker">Ton parcours</div><div class="h1">De A0 à C2</div></div></div>'
+   +'<div style="margin:6px 18px 4px;font-size:14px">'+doneAll+' scène'+(doneAll>1?"s":"")+' terminée'+(doneAll>1?"s":"")+' sur '+total+'</div><div class="pbar" style="margin:0 18px 8px"><i style="width:'+Math.round(100*doneAll/total)+'%;background:var(--red)"></i></div>';
   LEVELS.forEach(function(L){
-    var list=SCENES.filter(function(s){ return s.level===L.id; });
-    var mine = L.id===S.level;
-    html+='<div class="lvl"><div class="b" style="background:'+(list.length?L.color:"#FFFDF8")+';color:'+(list.length?"#fff":"var(--muted)")+'">'+L.id+'</div><div><div class="h2">'+esc(L.name)+(mine?' <span style="color:var(--red);font-size:13px;font-family:inherit">← ton niveau</span>':'')+'</div><div style="font-size:12px;color:var(--muted)">'+esc(L.desc)+'</div></div></div>';
-    if(list.length){ html+='<div class="list">'+list.map(function(x){ var pr=S.progress[x.id]; return '<div class="row" data-play="'+x.id+'"><div class="sw" style="background:'+x.color+'"></div><div><div class="n">'+esc(x.title)+'</div><div class="s">'+esc(x.place)+' · avec '+esc(PEOPLE[x.who].name)+'</div></div><div class="st">'+(pr?stars(pr.stars):'›')+'</div></div>'; }).join("")+'</div>'; }
+    var list=SCENES.filter(function(x){ return x.level===L.id; }); if(!list.length) return;
+    var done=list.filter(function(x){ return S.progress[x.id]; }).length, mine=L.id===S.level, open=!!OPEN[L.id];
+    var next=null; list.some(function(x){ if(!S.progress[x.id]){ next=x.id; return true; } return false; });
+    html+='<div class="lvlcard'+(mine?" mine":"")+'" data-act="lvl" data-id="'+L.id+'"><div class="b" style="background:'+L.color+'">'+L.id+'</div>'
+      +'<div style="flex:1;min-width:0"><div class="h2">'+esc(L.name)+(mine?' <span class="me">ton niveau</span>':"")+'</div><div class="ld">'+esc(L.desc)+'</div>'
+      +'<div class="pbar"><i style="width:'+Math.round(100*done/list.length)+'%;background:'+L.color+'"></i></div><div class="ld">'+done+' / '+list.length+' terminées</div></div>'
+      +'<div class="chev">'+(open?"▴":"▾")+'</div></div>';
+    if(open){ html+='<div class="list">'+list.map(function(x){ var pr=S.progress[x.id];
+      var right= pr ? '<span class="stars">'+stars(pr.stars)+'</span>' : (mine && x.id===next ? '<span class="todo">À faire</span>' : '<span class="go">›</span>');
+      return '<div class="row'+(pr?" done":"")+'" data-play="'+x.id+'">'+tile(x)+'<div style="min-width:0"><div class="n">'+esc(x.title)+'</div><div class="s">'+esc(x.place.replace(" · ",", "))+'<br>avec '+esc(PEOPLE[x.who].name)+'</div></div><div class="st">'+right+'</div></div>'; }).join("")+'</div>'; }
   });
   html+='<div style="height:16px"></div></div>'+nav();
   $app.innerHTML=html;
@@ -825,6 +853,7 @@ $app.addEventListener("click", function(e){
   if(el.dataset.play){ renderScene(el.dataset.play); return; }
   if(el.dataset.say){ var v=view.scene; el.closest(".phr").remove(); if(v) v.userSays(el.dataset.say); return; }
   var a=el.dataset.act, vs=view.scene;
+  if(a==="lvl"){ OPEN=OPEN||{}; OPEN[el.dataset.id]=!OPEN[el.dataset.id]; lsSet("mft2_open",OPEN); var y=($app.querySelector(".scroll")||{}).scrollTop||0; renderPath(); var sc2=$app.querySelector(".scroll"); if(sc2) sc2.scrollTop=y; return; }
   if(a==="quit"){ if(vs && vs.sc && !vs.st.ended) track("scene_quit",{scene:vs.sc.id, level:vs.sc.level, turns:vs.st.turns, secs:(Date.now()-(vs.st.t0||Date.now()))/1000}); S.tab="home"; render(); return; }
   if(a==="review-retry"){ renderReview(); return; }
   if(a==="ad-go"){ renderPrep(el.dataset.id); return; }
