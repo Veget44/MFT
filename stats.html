@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>MFT — suivi du prototype</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#F6EFE3;color:#1E2B55;margin:0 auto;padding:18px;max-width:760px}
+h1{font-size:22px;margin:0}p.m{color:#7A6F60;font-size:13px;margin:4px 0 14px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.k{background:#FFFDF8;border:1px solid #E6DCCB;border-radius:14px;padding:12px}.k b{display:block;font-size:26px}.k span{font-size:12px;color:#7A6F60}
+table{width:100%;border-collapse:collapse;background:#FFFDF8;border-radius:14px;overflow:hidden;margin-top:8px;font-size:14px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #EFE6D6}th{font-size:12px;color:#7A6F60;text-transform:uppercase}
+h2{font-size:16px;margin:22px 0 4px}.bar{height:10px;background:#D9473B;border-radius:5px}
+select{font:inherit;padding:6px;border-radius:8px}
+</style></head><body>
+<h1>Suivi du prototype</h1>
+<p class="m">Données anonymes (un identifiant au hasard par appareil, aucun nom ni texte). Période :
+<select id="d"><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option></select></p>
+<div id="out">Chargement…</div>
+<script>
+var SB="https://pdxpggaerjdnaalgevwn.supabase.co", K="sb_publishable_-9Ph7Az-UKSsaINwpv52fw_L-VcN4f3";
+var NAMES={};
+fetch("proto.html").then(function(r){return r.text();}).then(function(t){ var re=/"?id"?:"([a-z0-9-]+)",\s*"?level"?:"(A0|A1|A2|B1|B2|C1|C2)",\s*"?who"?:"[a-z]+",\s*"?title"?:"([^"]+)"/g, m; while((m=re.exec(t))) NAMES[m[1]]=m[3]+" ("+m[2]+")"; }).catch(function(){}).then(load);
+function k(v,l){return '<div class="k"><b>'+(v==null?"—":v)+'</b><span>'+l+'</span></div>';}
+function load(){
+  fetch(SB+"/rest/v1/rpc/app_stats",{method:"POST",headers:{apikey:K,"Content-Type":"application/json"},body:JSON.stringify({days:+document.getElementById("d").value})})
+  .then(function(r){return r.json();}).then(function(s){
+    var rate=s.starts?Math.round(100*s.done/s.starts)+" %":"—";
+    var h='<div class="g">'+k(s.devices,"appareils")+k(s.devices_7d,"appareils (7 j)")+k(s.starts,"scènes lancées")+k(s.done,"scènes terminées")+k(rate,"taux de fin")+k(s.avg_stars,"étoiles moyennes")
+      +k(s.avg_turns,"répliques / scène")+k(s.avg_minutes,"minutes / scène")+k(s.translations,"traductions")+k(s.phrases,"phrases écoutées")+k(s.reviews,"révisions")+k(s.mic_denied,"micro refusé")+k(s.feedback,"messages reçus")+k(s.mobile_share==null?null:s.mobile_share+" %","sur mobile")+'</div>';
+    var lv=s.levels||{}; h+='<h2>Niveaux</h2><table><tr><th>Niveau</th><th>Appareils</th></tr>'+["A0","A1","A2","B1","B2","C1","C2"].filter(function(x){return lv[x];}).map(function(x){return '<tr><td>'+x+'</td><td>'+lv[x]+'</td></tr>';}).join("")+'</table>';
+    h+='<h2>Scènes</h2><table><tr><th>Scène</th><th>Lancées</th><th>Finies</th><th>Abandons</th><th>★</th></tr>'+(s.scenes||[]).map(function(x){return '<tr><td>'+(NAMES[x.scene]||x.scene)+'</td><td>'+x.starts+'</td><td>'+x.done+'</td><td>'+x.quits+'</td><td>'+(x.stars==null?"":x.stars)+'</td></tr>';}).join("")+'</table>';
+    var mx=Math.max.apply(null,(s.daily||[]).map(function(x){return x.devices;}).concat([1]));
+    h+='<h2>Par jour</h2><table><tr><th>Jour</th><th>Appareils</th><th></th><th>Scènes finies</th></tr>'+(s.daily||[]).slice().reverse().map(function(x){return '<tr><td>'+x.d+'</td><td>'+x.devices+'</td><td style="width:40%"><div class="bar" style="width:'+Math.round(100*x.devices/mx)+'%"></div></td><td>'+x.done+'</td></tr>';}).join("")+'</table>';
+    h+='<p class="m" style="margin-top:14px">Les messages « Signaler un problème » se lisent dans Supabase → Table Editor → app_feedback.</p>';
+    document.getElementById("out").innerHTML=h;
+  }).catch(function(){ document.getElementById("out").textContent="Impossible de charger les statistiques."; });
+}
+document.getElementById("d").onchange=load;
+</script>
+</body></html>
