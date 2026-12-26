@@ -540,21 +540,46 @@ function renderPath(){
   $app.innerHTML=html;
 }
 
+function accountBlock(){
+  if(!AUTH) return '<div class="res"><div class="kicker">Ton compte</div><p style="font-size:13px;color:var(--muted);margin:6px 0">Crée un compte gratuit pour garder ta progression et passer Premium.</p><input id="acEmail" type="email" autocomplete="email" placeholder="ton@email.com" style="width:100%;padding:10px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit"><button class="btn" data-act="ac-send" style="margin-top:8px">Recevoir mon lien de connexion</button><div id="acCode" style="display:none;margin-top:8px"><input id="acCodeIn" inputmode="numeric" placeholder="Code reçu par e-mail" style="width:100%;padding:10px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit"><button class="btn ghost" data-act="ac-verify" style="margin-top:6px">Valider le code</button></div></div>';
+  var p=PLAN||{plan:"free"}, prem=/^premium/.test(p.plan||"");
+  return '<div class="res"><div class="kicker">Ton compte</div><div class="h2" style="margin-top:4px">'+(prem?"Premium ✓":"Gratuit, avec pub")+'</div><div style="font-size:13px;color:var(--muted)" id="acMail">'+esc((AUTH.email||""))+'</div>'
+   +(prem?'<p style="font-size:13px;margin-top:6px">Scènes ce mois-ci : <b>'+(p.used||0)+' / '+p.quota+'</b>. Au-delà, tu continues gratuitement avec pub.</p>':'<p style="font-size:13px;margin-top:6px">Premium : 9,99 €/mois ou 79 €/an, sans pub. Paiement bientôt disponible.</p>')
+   +'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" data-act="ac-out" style="flex:1">Se déconnecter</button><button class="btn ghost" data-act="ac-del" style="flex:1;color:var(--red)">Supprimer mon compte</button></div></div>';
+}
 function renderMe(){
+  if(AUTH && !AUTH.email) sbEmail().then(function(m){ var el=document.getElementById("acMail"); if(el) el.textContent=m; });
   var done=Object.keys(S.progress).length, total=0; Object.keys(S.progress).forEach(function(k){ total+=S.progress[k].stars||0; });
   $app.innerHTML='<div class="scroll"><div class="top"><div><div class="kicker">Profil</div><div class="h1">Ton carnet</div></div></div>'
     +'<div class="res"><div class="kicker">Progression</div><div class="h2" style="margin-top:4px">'+done+' scène'+(done>1?'s':'')+' · '+total+' ★ · série de '+streak()+' jour'+(streak()>1?'s':'')+'</div></div>'
     +'<div class="res"><div class="kicker">Ton niveau</div><div class="choice" style="padding:8px 0 0">'
     +["A0","A1","A2","B1","B2","C1","C2"].map(function(l){ return '<button data-level="'+l+'" style="'+(l===S.level?'background:var(--ochre)':'')+'"><b>'+l+'</b><span>'+LEVELS[RANK[l]].name+'</span></button>'; }).join("")+'</div></div>'
-    +'<div class="res"><div class="kicker">Abonnement</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px"><div class="h2">'+(isPremium()?'Premium (test) ✓':'Gratuit, avec pub')+'</div><button class="btn ghost" data-act="toggle-premium" style="width:auto;padding:8px 12px">'+(isPremium()?'Repasser en gratuit':'Mode Premium (test)')+'</button></div><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Gratuit : une pub avant chaque scène. Premium : aucune pub.</p></div>'
+    +accountBlock()+(DEV?'':'<!--')+'<div class="res"><div class="kicker">Abonnement</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px"><div class="h2">'+(isPremium()?'Premium (test) ✓':'Gratuit, avec pub')+'</div><button class="btn ghost" data-act="toggle-premium" style="width:auto;padding:8px 12px">'+(isPremium()?'Repasser en gratuit':'Mode Premium (test)')+'</button></div><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Gratuit : une pub avant chaque scène. Premium : aucune pub.</p></div>'+(DEV?'':'-->')
     +'<a class="prof" href="https://myfrenchteacher.fr" target="_blank" rel="noopener">🎓 Un vrai prof pour aller plus vite — <b>15 min d\'essai gratuites</b></a>'
     +'<p style="padding:6px 18px 20px;font-size:12px;color:var(--muted)">Prototype MyFrenchTeacher · <a href="#" data-act="feedback" style="color:inherit">Signaler un problème</a> · <a href="https://veget44.github.io/MFTSITE/privacy.html" target="_blank" rel="noopener" style="color:inherit">Confidentialité</a></p></div>'+nav();
 }
 
+// ───────────── Compte (Supabase Auth, REST) ─────────────
+var SB="https://pdxpggaerjdnaalgevwn.supabase.co", SBK="sb_publishable_-9Ph7Az-UKSsaINwpv52fw_L-VcN4f3";
+var AUTH=ls("mft2_auth",null), PLAN=ls("mft2_plan",null);
+(function(){ var h=location.hash; if(h.indexOf("access_token=")<0) return; var q={}; h.slice(1).split("&").forEach(function(p){ var kv=p.split("="); q[kv[0]]=decodeURIComponent(kv[1]||""); });
+  AUTH={at:q.access_token, rt:q.refresh_token, exp:Date.now()+(parseInt(q.expires_in)||3600)*1000}; lsSet("mft2_auth",AUTH); history.replaceState(null,"",location.pathname+location.search); })();
+function sbFetch(path, opt){ opt=opt||{}; opt.headers=Object.assign({apikey:SBK,"Content-Type":"application/json"}, opt.headers||{}); return fetch(SB+path, opt); }
+function sbToken(){ if(!AUTH) return Promise.resolve(null); if(AUTH.exp-60000>Date.now()) return Promise.resolve(AUTH.at);
+  return sbFetch("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:AUTH.rt})}).then(function(r){ return r.json(); }).then(function(j){ if(!j.access_token){ AUTH=null; lsSet("mft2_auth",null); return null; } AUTH={at:j.access_token, rt:j.refresh_token, exp:Date.now()+(j.expires_in||3600)*1000, email:(j.user||{}).email||AUTH.email}; lsSet("mft2_auth",AUTH); return AUTH.at; }).catch(function(){ return AUTH.at; }); }
+function sbRpc(fn){ return sbToken().then(function(t){ if(!t) return null; return sbFetch("/rest/v1/rpc/"+fn,{method:"POST",headers:{Authorization:"Bearer "+t},body:"{}"}).then(function(r){ return r.ok?r.json():null; }); }); }
+function refreshPlan(){ return sbRpc("my_plan").then(function(p){ if(p){ PLAN=p; lsSet("mft2_plan",p); } return PLAN; }); }
+function sbEmail(){ if(AUTH&&AUTH.email) return Promise.resolve(AUTH.email); return sbToken().then(function(t){ if(!t) return ""; return sbFetch("/auth/v1/user",{headers:{Authorization:"Bearer "+t}}).then(function(r){ return r.json(); }).then(function(u){ AUTH.email=u.email||""; lsSet("mft2_auth",AUTH); return AUTH.email; }); }); }
+function sendLink(email){ return sbFetch("/auth/v1/otp?redirect_to="+encodeURIComponent(location.origin+location.pathname),{method:"POST",body:JSON.stringify({email:email, create_user:true})}).then(function(r){ return r.ok; }); }
+function verifyCode(email, code){ return sbFetch("/auth/v1/verify",{method:"POST",body:JSON.stringify({type:"email", email:email, token:code})}).then(function(r){ return r.json(); }).then(function(j){ if(!j.access_token) return false; AUTH={at:j.access_token, rt:j.refresh_token, exp:Date.now()+(j.expires_in||3600)*1000, email:email}; lsSet("mft2_auth",AUTH); return true; }); }
+function signOut(){ AUTH=null; PLAN=null; lsSet("mft2_auth",null); lsSet("mft2_plan",null); }
+if(AUTH) refreshPlan();
 // ───────────── Scene ─────────────
 var AD_SECONDS=8;
-function isPremium(){ return !!ls("mft2_premium", false); }
-function renderScene(id){ if(!isPremium()) return showAd(id); renderPrep(id); }
+function isPremium(){ return (PLAN&&/^premium/.test(PLAN.plan||"")&&PLAN.used<PLAN.quota) || (DEV && !!ls("mft2_premium", false)); }
+var DEV=/[?&]dev=1/.test(location.search);
+function renderScene(id){ if(!AUTH){ if(!isPremium()) return showAd(id); return renderPrep(id); }
+  sbRpc("start_scene").then(function(r){ if(r){ PLAN=Object.assign(PLAN||{}, r); lsSet("mft2_plan",PLAN); if(r.reason==="quota") toast("Quota Premium du mois atteint : tu continues gratuitement, avec pub."); } if(r && !r.ad) renderPrep(id); else if(!r && isPremium()) renderPrep(id); else showAd(id); }).catch(function(){ showAd(id); }); }
 function renderPrep(id){
   cleanupScene(); view.scene=null;
   var sc=sceneById(id), p=PEOPLE[sc.who], key="mft2_prep_"+id, cached=ls(key,null);
@@ -784,6 +809,10 @@ $app.addEventListener("click", function(e){
   if(a==="prep-say"){ rvSpeak(el.dataset.fr); return; }
   if(a==="ad-premium"){ toast("Le paiement arrive bientôt : pour tester, active « Mode Premium (test) » dans le Profil."); return; }
   if(a==="feedback"){ e.preventDefault(); var msg=prompt("Décris le problème ou ton idée (sans données personnelles) :"); if(msg&&msg.trim().length>=3){ fetch("https://pdxpggaerjdnaalgevwn.supabase.co/rest/v1/app_feedback",{method:"POST",headers:{"Content-Type":"application/json",apikey:"sb_publishable_-9Ph7Az-UKSsaINwpv52fw_L-VcN4f3",Prefer:"return=minimal"},body:JSON.stringify({message:msg.trim().slice(0,1000),level:S.level||null,ua:navigator.userAgent.slice(0,300)})}).then(function(r){ toast(r.ok?"Merci ! Message envoyé.":"Envoi impossible, réessaie plus tard."); }).catch(function(){ toast("Pas de connexion."); }); } return; }
+  if(a==="ac-send"){ var em=(document.getElementById("acEmail").value||"").trim(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ toast("Adresse e-mail invalide."); return; } el.disabled=true; sendLink(em).then(function(ok){ el.disabled=false; if(ok){ lsSet("mft2_email",em); toast("E-mail envoyé ! Ouvre le lien (ou saisis le code) sur cet appareil."); document.getElementById("acCode").style.display="block"; } else toast("Envoi impossible, réessaie dans quelques minutes."); }); return; }
+  if(a==="ac-verify"){ var em2=(document.getElementById("acEmail").value||"").trim()||ls("mft2_email",""), cd=(document.getElementById("acCodeIn").value||"").trim(); verifyCode(em2, cd).then(function(ok){ if(ok){ toast("Connecté·e !"); refreshPlan().then(renderMe); } else toast("Code incorrect ou expiré."); }); return; }
+  if(a==="ac-out"){ signOut(); renderMe(); return; }
+  if(a==="ac-del"){ if(!confirm("Supprimer définitivement ton compte et tes données ? C'est irréversible.")) return; sbRpc("delete_my_account").then(function(r){ if(r&&r.ok){ signOut(); toast("Compte supprimé."); renderMe(); } else toast("Suppression impossible, réessaie."); }); return; }
   if(a==="toggle-premium"){ lsSet("mft2_premium", !isPremium()); renderMe(); return; }
   if(a==="rv-start"){ rvStart(el.dataset.mode); return; }
   if(a==="rv-check"){ rvCheck(); return; }
