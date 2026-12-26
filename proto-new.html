@@ -562,6 +562,7 @@ function renderHome(){
     +(more.length?'<div class="sect"><span class="h2">Ensuite</span></div><div class="list">'
     +more.map(function(x){ return '<div class="row" data-play="'+x.id+'">'+tile(x)+'<div style="min-width:0"><div class="n">'+esc(x.title)+'</div><div class="s">'+esc(x.place.replace(" · ",", "))+'<br>avec '+esc(PEOPLE[x.who].name)+'</div></div><div class="st"><span class="go">›</span></div></div>'; }).join("")+'</div>':'')
     +'<div style="height:12px"></div></div>'+nav();
+  try{ var art=$app.querySelector(".ticket .art"); if(art){ var q=function(p){ return art.querySelector('[data-part="'+p+'"]'); }; drawMouth({lipU:q("lipU"),lipL:q("lipL"),cavity:q("cavity"),teethU:q("teethU"),teethL:q("teethL"),tongue:q("tongue"),corners:q("corners")}, {o:0,w:1,r:0,t:0,f:0,s:1}); } }catch(e){}
 }
 
 var ICONS=[[/boulang|baguette/i,"🥖"],[/supermarch|caisse/i,"🛒"],[/caf[eé]|sucre/i,"☕"],[/restaurant|plat|allergie|faim/i,"🍽️"],[/pharmac/i,"💊"],[/m[ée]decin|cabinet m/i,"🩺"],
