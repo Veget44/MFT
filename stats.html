@@ -20,9 +20,11 @@ var SB="https://pdxpggaerjdnaalgevwn.supabase.co", K="sb_publishable_-9Ph7Az-UKS
 var NAMES={};
 fetch("proto.html").then(function(r){return r.text();}).then(function(t){ var re=/"?id"?:"([a-z0-9-]+)",\s*"?level"?:"(A0|A1|A2|B1|B2|C1|C2)",\s*"?who"?:"[a-z]+",\s*"?title"?:"([^"]+)"/g, m; while((m=re.exec(t))) NAMES[m[1]]=m[3]+" ("+m[2]+")"; }).catch(function(){}).then(load);
 function k(v,l){return '<div class="k"><b>'+(v==null?"—":v)+'</b><span>'+l+'</span></div>';}
+function tok(){ var a=null; try{ a=JSON.parse(localStorage.getItem("mft2_auth")); }catch(e){} if(!a) return Promise.resolve(null); if(a.exp-60000>Date.now()) return Promise.resolve(a.at);
+  return fetch(SB+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:K,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:a.rt})}).then(function(r){return r.json();}).then(function(x){ if(!x.access_token) return null; a.at=x.access_token; a.rt=x.refresh_token; a.exp=Date.now()+(x.expires_in||3600)*1000; localStorage.setItem("mft2_auth",JSON.stringify(a)); return a.at; }); }
 function load(){
-  fetch(SB+"/rest/v1/rpc/app_stats",{method:"POST",headers:{apikey:K,"Content-Type":"application/json"},body:JSON.stringify({days:+document.getElementById("d").value})})
-  .then(function(r){return r.json();}).then(function(s){
+  tok().then(function(t){ if(!t) throw "login"; return fetch(SB+"/rest/v1/rpc/app_stats_admin",{method:"POST",headers:{apikey:K,Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({days:+document.getElementById("d").value})}); })
+  .then(function(r){ if(!r.ok) throw "login"; return r.json();}).then(function(s){
     var rate=s.starts?Math.round(100*s.done/s.starts)+" %":"—";
     var h='<div class="g">'+k(s.devices,"appareils")+k(s.devices_7d,"appareils (7 j)")+k(s.starts,"scènes lancées")+k(s.done,"scènes terminées")+k(rate,"taux de fin")+k(s.avg_stars,"étoiles moyennes")
       +k(s.avg_turns,"répliques / scène")+k(s.avg_minutes,"minutes / scène")+k(s.translations,"traductions")+k(s.phrases,"phrases écoutées")+k(s.reviews,"révisions")+k(s.mic_denied,"micro refusé")+k(s.feedback,"messages reçus")+k(s.mobile_share==null?null:s.mobile_share+" %","sur mobile")+'</div>';
@@ -32,7 +34,7 @@ function load(){
     h+='<h2>Par jour</h2><table><tr><th>Jour</th><th>Appareils</th><th></th><th>Scènes finies</th></tr>'+(s.daily||[]).slice().reverse().map(function(x){return '<tr><td>'+x.d+'</td><td>'+x.devices+'</td><td style="width:40%"><div class="bar" style="width:'+Math.round(100*x.devices/mx)+'%"></div></td><td>'+x.done+'</td></tr>';}).join("")+'</table>';
     h+='<p class="m" style="margin-top:14px">Les messages « Signaler un problème » se lisent dans Supabase → Table Editor → app_feedback.</p>';
     document.getElementById("out").innerHTML=h;
-  }).catch(function(){ document.getElementById("out").textContent="Impossible de charger les statistiques."; });
+  }).catch(function(e){ document.getElementById("out").innerHTML = e==="login" ? 'Page réservée. Connecte-toi d\'abord avec ton compte admin dans <a href="proto.html">l\'app</a> (onglet Profil), dans ce même navigateur, puis reviens ici.' : "Impossible de charger les statistiques."; });
 }
 document.getElementById("d").onchange=load;
 </script>
