@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1E2B55">
+<!-- © 2026 My French Teacher. Tous droits réservés. Reproduction interdite sans autorisation. -->
 <link rel="manifest" href="manifest.webmanifest">
 <title>My French Teacher, prototype</title>
 <style>
@@ -206,8 +207,8 @@ function api(path, body, isForm){
   if(isForm){ opt.body = body; } else { opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body); }
   return fetch(API+path, opt).then(function(r){ clearTimeout(tm); return r; });
 }
-function chat(system, messages, maxTokens){
-  return api("/chat", { model:MODEL, max_tokens:maxTokens||300, system:system, messages:messages }).then(function(r){
+function chat(tpl, vars, messages){
+  return api("/chat", { tpl:tpl, vars:vars, messages:messages }).then(function(r){
     return r.json().then(function(j){ if(!r.ok){ var e=new Error(j.error||"server"); e.code=j.error; throw e; } var t=""; (j.content||[]).forEach(function(b){ if(b.type==="text") t+=b.text; }); return t.trim(); });
   });
 }
@@ -486,23 +487,6 @@ function Listener(onLive, onFinal, onEnd){
 }
 
 // ───────────── Prompts ─────────────
-function rolePrompt(sc, p){
-  var lvl = sc.level==="A0" ? "A0 (grand débutant)" : sc.level;
-  return "Tu joues "+p.name+", "+p.role.toLowerCase()+", dans une scène de conversation pour un apprenant de français de niveau "+lvl+". Lieu : "+sc.place+". Situation : "+sc.context
-  +" Objectif de l'apprenant : "+sc.goal_fr+"."
-  +" Règles : reste toujours dans ton rôle, comme une vraie personne en France. Réponds en 1 ou 2 phrases courtes et naturelles, avec un vocabulaire adapté au niveau "+sc.level+" (très simple pour A0-A1)."
-  +" Ne corrige jamais l'apprenant pendant la scène et n'explique rien : la correction viendra à la fin. Si l'apprenant parle anglais ou ne comprend pas, reformule plus simplement en français, avec bienveillance."
-  +" Fais avancer la scène vers l'objectif. Quand l'objectif est atteint (ou après 7 échanges), conclus la scène poliment en une phrase et termine ta réponse par le mot [FIN]."
-  +" Si l'apprenant dit quelque chose d'inapproprié, d'insultant ou hors sujet, réponds poliment dans ton rôle et ramène la conversation vers la scène. N'utilise ni emoji, ni tiret long, ni astérisques, ni didascalies : uniquement ce que ton personnage dit à voix haute.";
-}
-function reviewPrompt(sc){
-  var lang = RANK[sc.level]>=RANK.B2 ? "français" : "anglais";
-  return "Tu es un professeur de français natif, chaleureux et précis. Analyse la conversation d'un apprenant (niveau "+sc.level+") dans la scène « "+sc.title+" » (objectif : "+sc.goal_fr+")."
-  +" Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, au format :"
-  +' {"success":true|false,"stars":1|2|3,"summary":"une phrase en '+lang+' sur le résultat","corrections":[{"wrong":"ce que l\'apprenant a dit","right":"la version naturelle en français de France","why":"explication courte en '+lang+'"}],"keep":{"phrase":"une phrase bien dite par l\'apprenant","why":"pourquoi c\'est bien, en '+lang+'"},"tip":"un conseil court en '+lang+'"}'
-  +" Règles : au maximum 3 corrections, les plus utiles ; ne corrige ni la ponctuation, ni les majuscules, ni l'orthographe ou les accents (la parole est transcrite automatiquement) : corrige seulement la grammaire, le vocabulaire et les tournures peu naturelles ; si une phrase est déjà correcte, ne l'invente pas comme erreur. « keep » doit être une phrase de l'apprenant qui est déjà correcte et qui n'apparaît pas dans corrections ; s'il n'y en a aucune, mets keep à null. stars : 3 = objectif atteint avec un français naturel, 2 = objectif atteint avec des erreurs, 1 = objectif non atteint.";
-}
-
 // ───────────── Views ─────────────
 var view = { ch:null, listener:null, timers:[] };
 function cleanupScene(){ if(view.ch){ view.ch.destroy(); view.ch=null; } if(view.listener){ view.listener.stop(); view.listener=null; } }
@@ -611,7 +595,7 @@ function renderMe(){
     +["A0","A1","A2","B1","B2","C1","C2"].map(function(l){ return '<button data-level="'+l+'" style="'+(l===S.level?'background:var(--ochre)':'')+'"><b>'+l+'</b><span>'+LEVELS[RANK[l]].name+'</span></button>'; }).join("")+'</div></div>'
     +accountBlock()+'<div class="res"><div class="kicker">Abonnement</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px"><div class="h2">'+(isPremium()?'Premium (test) ✓':'Gratuit, avec pub')+'</div><button class="btn ghost" data-act="toggle-premium" style="width:auto;padding:8px 12px">'+(isPremium()?'Repasser en gratuit':'Mode Premium (test)')+'</button></div><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Gratuit : une pub avant chaque scène. Premium : aucune pub.</p></div>'
     +'<a class="prof" href="https://myfrenchteacher.fr" target="_blank" rel="noopener">🎓 Un vrai prof pour aller plus vite, <b>15 min d\'essai gratuites</b></a>'
-    +'<p style="padding:6px 18px 20px;font-size:12px;color:var(--muted)">Prototype MyFrenchTeacher · <a href="#" data-act="feedback" style="color:inherit">Signaler un problème</a> · <a href="https://veget44.github.io/MFTSITE/privacy.html" target="_blank" rel="noopener" style="color:inherit">Confidentialité</a></p></div>'+nav();
+    +'<p style="padding:6px 18px 20px;font-size:12px;color:var(--muted)">© 2026 My French Teacher · <a href="#" data-act="feedback" style="color:inherit">Signaler un problème</a> · <a href="https://veget44.github.io/MFTSITE/privacy.html" target="_blank" rel="noopener" style="color:inherit">Confidentialité</a></p></div>'+nav();
 }
 
 // ───────────── Compte (Supabase Auth, REST) ─────────────
@@ -668,7 +652,7 @@ function renderPrep(id){
   function show(list){ var el=document.getElementById("prepList"); if(!el) return; if(!list||!list.length){ el.textContent="—"; return; }
     el.innerHTML=list.map(function(x){ return '<div class="row" data-act="prep-say" data-fr="'+esc(x.fr)+'" style="margin:6px 0;cursor:pointer"><div><div class="n">🔊 '+esc(x.fr)+'</div><div class="s">'+esc(x.en||"")+'</div></div></div>'; }).join(""); }
   if(cached) return show(cached);
-  api("/diagnostic",{max_tokens:400, system:"Tu aides un apprenant de français (niveau "+sc.level+"). Donne 4 phrases courtes et naturelles qu'il pourra dire dans cette situation, adaptées à son niveau. Réponds UNIQUEMENT en JSON: [{\"fr\":\"...\",\"en\":\"...\"}]", messages:[{role:"user", content:"Situation : "+sc.title+" ("+sc.place+"). Objectif : "+sc.goal_fr+". "+(sc.context||"")}]})
+  api("/diagnostic",{tpl:"prep", vars:{level:sc.level}, messages:[{role:"user", content:"Situation : "+sc.title+" ("+sc.place+"). Objectif : "+sc.goal_fr+". "+(sc.context||"")}]})
    .then(function(r){ return r.json(); }).then(function(j){ var x=""; (j.content||[]).forEach(function(c){ if(c.type==="text") x+=c.text; }); var list=[]; (x.match(/\{[^{}]*\}/g)||[]).forEach(function(o){ try{ list.push(JSON.parse(o)); }catch(e){} }); list=list.filter(function(o){ return o&&o.fr; }).slice(0,5); if(list.length) lsSet(key,list); show(list); })
    .catch(function(){ var el=document.getElementById("prepList"); if(el) el.textContent="Pas de connexion : tu peux quand même commencer."; });
 }
@@ -700,7 +684,7 @@ function startScene(id){
     +'<div id="ctl"></div>';
   var talk=document.getElementById("talk"), ctl=document.getElementById("ctl");
   talk.addEventListener("click", function(e){ var b=e.target.closest(".bub.say"); if(!b||b.dataset.tr) return; b.dataset.tr="1"; track("translate",{scene:(view.scene&&view.scene.sc||{}).id}); var t=b.getAttribute("data-text"); var d=document.createElement("div"); d.style.cssText="font-size:13px;color:#7A6F60;margin-top:4px;font-style:italic"; d.textContent="…"; b.appendChild(d);
-    api("/diagnostic",{max_tokens:200, system:"Translate the French sentence into natural English. Reply with the translation only.", messages:[{role:"user", content:t}]}).then(function(r){ return r.json(); }).then(function(j){ var x=""; (j.content||[]).forEach(function(c){ if(c.type==="text") x+=c.text; }); d.textContent="🇬🇧 "+(x.trim()||"—"); }).catch(function(){ d.textContent="Traduction indisponible"; }); });
+    api("/diagnostic",{tpl:"translate", messages:[{role:"user", content:t}]}).then(function(r){ return r.json(); }).then(function(j){ var x=""; (j.content||[]).forEach(function(c){ if(c.type==="text") x+=c.text; }); d.textContent="🇬🇧 "+(x.trim()||"—"); }).catch(function(){ d.textContent="Traduction indisponible"; }); });
   view.ch = Character(document.getElementById("stage"), p, "c"+Math.random().toString(36).slice(2,7));
   function scrollDown(){ talk.scrollTop=talk.scrollHeight; }
   function bubble(role, text, cls){ text=String(text).replace(/\s*[—–]\s*/g, ", "); var d=document.createElement("div"); d.className="bub"+(role==="user"?" me":" say")+(cls?" "+cls:""); if(role!=="user"){ d.setAttribute("data-text", text); d.title="Touche pour traduire"; } d.innerHTML='<small>'+(role==="user"?"Toi":esc(p.name))+'</small>'+esc(text); talk.appendChild(d); scrollDown(); return d; }
@@ -761,7 +745,7 @@ function startScene(id){
     var msgs = st.msgs.length ? st.msgs.slice(-14) : [];
     var history = [{role:"user", content:"[DÉBUT DE LA SCÈNE] Ouvre la scène en une phrase, dans ton rôle, en tenant compte exactement de la situation décrite (par exemple, si l'apprenant a déjà consommé, ne lui propose pas de table : demande plutôt si tout s'est bien passé)."}].concat(msgs);
     if(history.length>1 && history[1].role==="assistant"){ /* opening already in history */ }
-    chat(rolePrompt(sc,p), history, 600).then(function(t){ unthink(); characterSays(t||"Bonjour !"); })
+    chat("role", {level:sc.level, name:p.name, role:p.role, place:sc.place, context:sc.context, goal:sc.goal_fr}, history).then(function(t){ unthink(); characterSays(t||"Bonjour !"); })
     .catch(function(e){ unthink(); st.busy=false; controls();
       if(e.code==="daily_limit_reached") toast("Limite du jour atteinte dans ce prototype. Reviens demain !");
       else toast("Petit souci de connexion. Réessaie.");
@@ -781,7 +765,7 @@ function showHint(){
   var v=view.scene; if(!v) return;
   var talk=document.getElementById("talk"); var box=document.createElement("div"); box.className="phr"; box.innerHTML='<div class="kicker">Phrases utiles</div><div class="dots" style="padding:8px 0"><i></i><i></i><i></i></div>'; talk.appendChild(box); talk.scrollTop=talk.scrollHeight;
   var last = v.st.msgs.slice(-4).map(function(m){ return (m.role==="user"?"Apprenant: ":"Personnage: ")+m.content; }).join("\n");
-  api("/diagnostic", { max_tokens:500, system:'Tu aides un apprenant de français (niveau '+v.sc.level+'). Réponds UNIQUEMENT avec un tableau JSON de 3 objets {"fr":"...","en":"..."} : 3 phrases courtes et naturelles (français de France) que l\'apprenant pourrait dire maintenant pour avancer vers son objectif : '+v.sc.goal_fr+'.', messages:[{role:"user", content:"Situation: "+v.sc.context+"\nDerniers échanges:\n"+(last||"(début)")}] })
+  api("/diagnostic", { tpl:"hint", vars:{level:v.sc.level, goal:v.sc.goal_fr}, messages:[{role:"user", content:"Situation: "+v.sc.context+"\nDerniers échanges:\n"+(last||"(début)")}] })
   .then(function(r){ return r.json(); }).then(function(d){
     var t=""; (d.content||[]).forEach(function(b){ if(b.type==="text") t+=b.text; });
     var m=t.match(/\[[\s\S]*\]/); var arr=m?JSON.parse(m[0]):[];
@@ -795,7 +779,7 @@ function renderReview(){
   var sc=v.sc, p=PEOPLE[sc.who];
   $app.innerHTML='<div class="center"><div class="kicker">Ton prof relit la scène…</div><div class="dots"><i></i><i></i><i></i></div></div>';
   var transcript = v.st.msgs.map(function(m){ return (m.role==="user"?"Apprenant":p.name)+" : "+m.content; }).join("\n");
-  chat(reviewPrompt(sc)+(uiLang()==="en"?" Rédige les explications (champ w) en anglais simple.":""), [{role:"user", content:"Conversation :\n"+transcript}], 1600).then(function(t){
+  chat("review", {level:sc.level, title:sc.title, goal:sc.goal_fr, en:uiLang()==="en"}, [{role:"user", content:"Conversation :\n"+transcript}]).then(function(t){
     var m=t.match(/\{[\s\S]*\}/); var R=null; try{ R=m?JSON.parse(m[0]):null; }catch(pe){ window.__reviewRaw=t; } if(!R) throw new Error("json");
     var nStars=Math.max(1,Math.min(3,parseInt(R.stars)||1));
     track("scene_done",{scene:sc.id, level:sc.level, stars:nStars, turns:v.st.turns, secs:(Date.now()-(v.st.t0||Date.now()))/1000}); var prev=S.progress[sc.id]; S.progress[sc.id]={stars:Math.max(nStars, prev?prev.stars:0), at:Date.now()}; lsSet("mft2_progress",S.progress);
