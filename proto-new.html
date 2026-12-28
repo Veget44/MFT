@@ -118,6 +118,7 @@ body{font-size:16px}
 .d{font-size:13px;height:38px}
 .ticket .sw{width:46px;height:46px;border-radius:10px;border:1.5px solid;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
 .ticket .art{height:230px;line-height:0}.ticket .art svg{display:block}
+.av{width:68px;height:68px;border-radius:50%;overflow:hidden;border:2px solid var(--ink);flex-shrink:0;line-height:0}.av svg{display:block;width:100%;height:100%}
 </style>
 </head><body>
 <div id="app"></div>
@@ -535,8 +536,8 @@ function renderHome(){
     +'<div class="top"><div><div class="kicker">'+["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"][d.getDay()]+'</div><div class="h1">'+hello+'&nbsp;!</div>'
     +'<svg class="scribble" width="120" height="8" viewBox="0 0 120 8"><path d="M2 5 C 30 1, 60 8, 118 3" stroke="#D9473B" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>'
     +(st>0?'<div class="stamp">🔥 '+st+' jour'+(st>1?'s':'')+'</div>':'<div class="stamp green">Jour 1</div>')+'</div>'
-    +'<div class="ticket"><div class="art">'+artFor(sc)+'</div><div class="body"><div class="kicker">Ta prochaine scène</div>'
-    +'<div style="display:flex;align-items:center;gap:10px;margin:2px 0 2px">'+tile(sc)+'<div style="min-width:0"><div class="h2" style="font-size:21px">'+esc(sc.title)+'</div><div style="font-size:13.5px;color:var(--muted)">'+esc(sc.place.replace(" · ",", "))+', avec '+esc(p.name)+'</div></div></div>'
+    +'<div class="ticket"><div class="body"><div class="kicker">Ta prochaine scène</div>'
+    +'<div style="display:flex;align-items:center;gap:10px;margin:6px 0 2px"><div class="av">'+artFor(sc)+'</div><div style="min-width:0"><div class="h2" style="font-size:21px">'+esc(sc.title)+'</div><div style="font-size:13.5px;color:var(--muted)">'+esc(sc.place.replace(" · ",", "))+', avec '+esc(p.name)+'</div></div></div>'
     +'<div style="font-size:14px;margin:8px 0 12px">🎯 '+esc(uiLang()==="en"?sc.goal_en:sc.goal_fr)+'</div>'
     +'<button class="btn" data-play="'+sc.id+'">🎙 Parler à '+esc(p.name)+'</button></div></div>'
     +(due?'<div class="row" data-tab="rev" style="margin:4px 16px 0;box-shadow:3px 3px 0 var(--ochre);border-color:var(--ochre)"><div class="sw" style="background:#E2A23B22;border-color:#E2A23B">🧠</div><div><div class="n">'+due+' expression'+(due>1?"s":"")+' à réviser</div><div class="s">2 minutes pour ne pas oublier</div></div><div class="st"><span class="go">›</span></div></div>':'')
@@ -546,7 +547,7 @@ function renderHome(){
     +(more.length?'<div class="sect"><span class="h2">Ensuite</span></div><div class="list">'
     +more.map(function(x){ return '<div class="row" data-play="'+x.id+'">'+tile(x)+'<div style="min-width:0"><div class="n">'+esc(x.title)+'</div><div class="s">'+esc(x.place.replace(" · ",", "))+'<br>avec '+esc(PEOPLE[x.who].name)+'</div></div><div class="st"><span class="go">›</span></div></div>'; }).join("")+'</div>':'')
     +'<div style="height:12px"></div></div>'+nav();
-  try{ var art=$app.querySelector(".ticket .art"); if(art){ var q=function(p){ return art.querySelector('[data-part="'+p+'"]'); }; drawMouth({lipU:q("lipU"),lipL:q("lipL"),cavity:q("cavity"),teethU:q("teethU"),teethL:q("teethL"),tongue:q("tongue"),corners:q("corners")}, {o:0,w:1,r:0,t:0,f:0,s:1}); } }catch(e){}
+  try{ var art=$app.querySelector(".ticket .av"); if(art){ var q=function(p){ return art.querySelector('[data-part="'+p+'"]'); }; drawMouth({lipU:q("lipU"),lipL:q("lipL"),cavity:q("cavity"),teethU:q("teethU"),teethL:q("teethL"),tongue:q("tongue"),corners:q("corners")}, {o:0,w:1,r:0,t:0,f:0,s:1}); } }catch(e){}
 }
 
 var ICONS=[[/boulang|baguette/i,"🥖"],[/supermarch|caisse/i,"🛒"],[/caf[eé]|sucre/i,"☕"],[/restaurant|plat|allergie|faim/i,"🍽️"],[/pharmac/i,"💊"],[/m[ée]decin|cabinet m/i,"🩺"],
